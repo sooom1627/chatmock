@@ -22,10 +22,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | 言語 | **TypeScript** | |
 | チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
 | LLM | **OpenAI** | **Responses API** + streaming、function / tool calling。`openai` 公式 SDK。 |
-| 社内ドキュメント検索 | **Vertex AI Search** | Next.js サーバ内から **REST/クライアント**で呼ぶ。別ホスト化しない。 |
-| GCP 認証（予定） | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
+| 社内ドキュメント検索 | **Vertex AI Search** | **`@google-cloud/discoveryengine`**（Discovery Engine API）。Next.js サーバ内のみ。別ホスト化しない。 |
+| GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
-※ OpenAI / AI SDK / `google-auth-library` はマイルストーンに応じて追加する。追加時はこの表と `package.json` を同期すること。
+※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
 
 ---
 

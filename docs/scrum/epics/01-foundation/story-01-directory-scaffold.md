@@ -31,7 +31,6 @@ chatmock/
       components/     # ChatWindow, ChatInput, MessageList
       contexts/
       hooks/
-      screens/
       types/
       docs/
       index.ts
@@ -50,9 +49,11 @@ chatmock/
     config/
 ```
 
+`screens/` は任意（[`docs/architecture/directory-layout.md`](../../../architecture/directory-layout.md) 参照）。E02 時点では `page.tsx` が `ChatWindow` を直接マウントする。
+
 ## タスク
 
-- [x] `src/app/page.tsx` — `SupportChatScreen` 等を組み立てるだけに近づける。
+- [x] `src/app/page.tsx` — `ChatWindow` を主にマウントするだけに近づける（公開 API の別名可）。
 - [x] `src/app/api/chat/route.ts` — 薄いオーケストレータ（E05 で `runAgent` 接続）。
 - [x] `src/agent/instructions.ts` — system prompt（E03）。
 - [x] `src/agent/tools.ts` — `vertex_search` schema（E03）。

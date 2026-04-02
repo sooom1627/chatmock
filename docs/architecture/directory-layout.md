@@ -50,10 +50,9 @@ chatmock/
 │   │       ├── components/       # ChatWindow, ChatInput, MessageList …
 │   │       ├── contexts/         # 必要時のみ
 │   │       ├── hooks/
-│   │       ├── screens/          # 画面の組み立て
 │   │       ├── types/
 │   │       ├── docs/             # feature 固有メモ
-│   │       └── index.ts          # 公開 API
+│   │       └── index.ts          # 公開 API（ChatWindow; SupportChatScreen は別名）
 │   ├── agent/                    # エージェントレイヤー（サーバ専用）
 │   │   ├── instructions.ts
 │   │   ├── tools.ts
@@ -74,6 +73,8 @@ chatmock/
 └── 設定ファイル（package.json, tsconfig.json, …）
 ```
 
+`support-chat` 内に `screens/` を置くのは**任意**（複数画面へ分割するとき）。現状は `app/page.tsx` が `ChatWindow` を直接マウントする。
+
 ## Expo 例との対応
 
 | イメージ上のフォルダ | 本プロジェクトでの役割 |
@@ -90,4 +91,4 @@ chatmock/
 
 `tsconfig.json` の `paths`: `@/*` → `./src/*`。
 
-例: `import { runAgent } from '@/agent'`、`import { SupportChatScreen } from '@/features/support-chat'`。
+例: `import { runAgent } from '@/agent'`、`import { ChatWindow } from '@/features/support-chat'`（後方互換で `SupportChatScreen` は `ChatWindow` の別名として export）。

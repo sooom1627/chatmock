@@ -18,7 +18,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 |------|------|------|
 | フレームワーク | **Next.js** App Router | `app/` 構成。`package.json` のバージョンに従う（現状 **16.2.2**）。 |
 | UI | **React** | 現状 **19.2.x**。 |
-| スタイル | **Tailwind CSS** | v4（`@tailwindcss/postcss`）。 |
+| スタイル | **Tailwind CSS** | v4（`@tailwindcss/postcss`）。**UI のスタイリングは Tailwind を標準とする。** 配線・方針は下記「Tailwind CSS（エージェント向け）」。 |
 | 言語 | **TypeScript** | |
 | チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
 | LLM | **OpenAI** | **Responses API** + streaming、function / tool calling。`openai` 公式 SDK。 |
@@ -26,6 +26,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
 ※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
+
+### Tailwind CSS（エージェント向け）
+
+- **必須方針**: フロント（`src/app/*`、`src/features/*`、`src/shared/*`）の見た目・レイアウトは **Tailwind CSS** で実装する。新規画面・コンポーネントはユーティリティクラスを主とする。別スタイルフレームワークや大きな生 CSS の追加は、既存方針との衝突がない場合のみ検討する。
+- **配線**: `postcss.config.mjs`（`@tailwindcss/postcss`）、`src/app/globals.css`（`@import "tailwindcss"`）。`src/app/layout.tsx` で `./globals.css` を import。Tailwind v4 の conventions に従う。
 
 ---
 
@@ -68,7 +73,7 @@ src/
     page.tsx
     api/chat/route.ts
   features/support-chat/  # フロントエンド feature
-    api/, components/, hooks/, screens/, types/, contexts/, docs/
+    api/, components/, hooks/, types/, contexts/, docs/（必要なら screens/）
   agent/                  # エージェントレイヤー（サーバのみ）
     instructions.ts, tools.ts, run-agent.ts
   vertex-ai/              # Vertex AI Search レイヤー（サーバのみ）

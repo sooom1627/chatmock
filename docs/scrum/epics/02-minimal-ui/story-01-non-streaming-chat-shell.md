@@ -10,17 +10,17 @@
 
 ## 受け入れ基準
 
-- [ ] `app/page.tsx` は主に `ChatWindow`（または同等）の組み立てに留まる。
-- [ ] 送信後、assistant の応答が一覧に追加される（再描画で可）。
-- [ ] **ストリーミングなし**でも E06-M1（LLM のみ返答）がデモできる。
+- [x] `app/page.tsx` は主に `ChatWindow`（または同等）の組み立てに留まる。
+- [x] 送信後、assistant の応答が一覧に追加される（再描画で可）。
+- [x] **ストリーミングなし**でも E06-M1（LLM のみ返答）がデモできる。
 
 ## タスク
 
-- [ ] `MessageList` — ユーザー/アシスタントメッセージの一覧（最低限のマークアップ）。
-- [ ] `ChatInput` — テキスト入力と submit。
-- [ ] submit で `POST /api/chat`（本文形式は実装で固定し、README に 1 行記載）。
-- [ ] レスポンスを state に格納し `MessageList` に反映。
-- [ ] loading 状態の扱いは E06-M5 で本格化してもよいが、**動作確認用の簡易 disabled** は任意。
+- [x] `MessageList` — ユーザー/アシスタントメッセージの一覧（最低限のマークアップ）。
+- [x] `ChatInput` — テキスト入力と submit。
+- [x] submit で `POST /api/chat`（本文形式は実装で固定し、README に 1 行記載）。
+- [x] レスポンスを state に格納し `MessageList` に反映。
+- [x] loading 状態の扱いは E06-M5 で本格化してもよいが、**動作確認用の簡易 disabled** は任意。
 
 ## 技術メモ
 

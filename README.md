@@ -21,6 +21,8 @@ npm run dev
 
 ブラウザで [http://localhost:3000](http://localhost:3000) を開きます。
 
+`POST /api/chat` は JSON で `{ "message": string, "history"?: { "role": "user" | "assistant", "content": string }[] }` を送り、応答は `{ "reply": string }` です。
+
 ## Learn More
 
 - [Next.js Documentation](https://nextjs.org/docs)

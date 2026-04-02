@@ -11,6 +11,8 @@ OpenAI と Vertex AI Search を組み合わせたカスタマーサポート向�
 
 ## Getting Started
 
+環境変数: リポジトリルートの [`.env.local.example`](./.env.local.example) を `.env.local` にコピーし、値を埋めてください（`.env.local` はコミットしません）。
+
 開発サーバーを起動:
 
 ```bash

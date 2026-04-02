@@ -1,3 +1,5 @@
+import "server-only";
+
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
 
 export const TOOLS = [

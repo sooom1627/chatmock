@@ -1,3 +1,5 @@
+import "server-only";
+
 export const SYSTEM_INSTRUCTIONS = `
 You are a customer support agent.
 

@@ -1,11 +1,15 @@
 import "server-only";
 
+import type { FunctionTool } from "openai/resources/responses/responses";
+
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
 
-export const TOOLS = [
+/** OpenAI Responses API (`responses.create` の `tools`) 向けの定義（1 本のみ）。 */
+export const TOOLS: FunctionTool[] = [
   {
-    type: "function" as const,
+    type: "function",
     name: VERTEX_SEARCH_TOOL_NAME,
+    strict: true,
     description:
       "Search support documentation and approved websites using Vertex AI Search.",
     parameters: {
@@ -18,4 +22,4 @@ export const TOOLS = [
       required: ["query"],
     },
   },
-] as const;
+];

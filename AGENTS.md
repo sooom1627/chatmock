@@ -150,3 +150,4 @@ lib/vertex/types.ts
 ## 関連ドキュメント
 
 - [`docs/project-overview.md`](./docs/project-overview.md) — プロジェクト概要、意思決定の背景、スコープ、エージェントの振る舞い方針（**annotation は本文外の HTML コメント**）。
+- [`docs/scrum/README.md`](./docs/scrum/README.md) — **エピック / ストーリー / タスク**（実装順・垂直分割バックログ。マイルストーン表記は本ファイルの M* とは粒度が異なる場合あり）。

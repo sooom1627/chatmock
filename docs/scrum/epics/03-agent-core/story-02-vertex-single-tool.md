@@ -10,14 +10,14 @@
 
 ## 受け入れ基準
 
-- [ ] `src/agent/tools.ts` にツール定義が集約されている。
-- [ ] `vertex_search` のみ（追加ツールなし）。
-- [ ] パラメータ: `query` 必須、`top_k` 任意（1〜10）、`additionalProperties: false`。
+- [x] `src/agent/tools.ts` にツール定義が集約されている。
+- [x] `vertex_search` のみ（追加ツールなし）。
+- [x] パラメータ: `query` 必須、`top_k` 任意（1〜10）、`additionalProperties: false`。
 
 ## タスク
 
-- [ ] `TOOLS` 配列（または AI SDK / OpenAI 形式への変換関数）を実装。
-- [ ] 以下の意図を満たす schema をコード化。
+- [x] `TOOLS` 配列（または AI SDK / OpenAI 形式への変換関数）を実装。
+- [x] 以下の意図を満たす schema をコード化。
 
 ```ts
 // 意図（型・export 名は実装に合わせる）
@@ -26,7 +26,9 @@
 // parameters: { query: string, top_k?: integer 1-10 }
 ```
 
-- [ ] E05 の Responses API 呼び出しにツールリストを渡す。
+- [x] E05 の Responses API 呼び出しにツールリストを渡す。
+
+（[`run-agent.ts`](../../../../src/agent/run-agent.ts) の `responses.create` に `tools: TOOLS` を渡す一次呼び出しまで完了。tool ループは E05。）
 
 ## 技術メモ
 

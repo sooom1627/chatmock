@@ -176,9 +176,11 @@ built-in web search、ローカル FAQ ストア、observability、evaluation、
 
 ## 直近の着手順（参考）
 
-1. 依存追加: `openai`, `ai`, `@ai-sdk/react`, `google-auth-library` 等。
-2. `components/chat/Chat.tsx`
-3. `/api/chat` ダミー SSE → OpenAI stream → ダミー tool → Vertex 実装 → instructions 調整。
+詳細な **エピック → ストーリー → タスク** は [`scrum/README.md`](./scrum/README.md) を正とする。
+
+1. 依存は `package.json` 参照（`openai`, `ai`, `@ai-sdk/react`, `@ai-sdk/openai`, `google-auth-library`, `@google-cloud/discoveryengine` 等）。
+2. UI はスクラム E02 / E06 に従い、`ChatWindow` / `ChatInput` / `MessageList` を優先。
+3. マイルストーン順（M1→M5）で `/api/chat`、OpenAI、ダミー tool、Vertex 実装、履歴・エラー仕上げ。
 
 実装済みフェーズはスキップ。
 

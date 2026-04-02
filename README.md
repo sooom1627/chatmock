@@ -1,0 +1,24 @@
+# chatmock
+
+OpenAI と Vertex AI Search を組み合わせたカスタマーサポート向けチャットのモック／実装用 Next.js プロジェクトです。
+
+| ドキュメント | 内容 |
+|--------------|------|
+| [`AGENTS.md`](./AGENTS.md) | **技術スタック、境界、ディレクトリ、不変条件**（実装・AI エージェント向け） |
+| [`docs/project-overview.md`](./docs/project-overview.md) | **プロジェクト概要・意思決定・振る舞い方針**（HTML コメント annotation 付き） |
+
+## Getting Started
+
+開発サーバーを起動:
+
+```bash
+npm run dev
+```
+
+ブラウザで [http://localhost:3000](http://localhost:3000) を開きます。
+
+## Learn More
+
+- [Next.js Documentation](https://nextjs.org/docs)
+- このリポジトリ固有のエージェント設計: [`AGENTS.md`](./AGENTS.md)
+# chatmock

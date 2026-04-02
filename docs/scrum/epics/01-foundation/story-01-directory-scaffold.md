@@ -10,9 +10,9 @@
 
 ## 受け入れ基準
 
-- [ ] 下記ツリー相当のパスがリポジトリに存在する（中身はプレースホルダーで可）。
-- [ ] **接合点**が文書化されている: `src/app/api/chat/route.ts`（HTTP）、`run-agent` → `vertex-ai`（ツール）。
-- [ ] `AGENTS.md` / [`docs/architecture/directory-layout.md`](../../../architecture/directory-layout.md) と矛盾しない。
+- [x] 下記ツリー相当のパスがリポジトリに存在する（中身はプレースホルダーで可）。
+- [x] **接合点**が文書化されている: `src/app/api/chat/route.ts`（HTTP）、`run-agent` → `vertex-ai`（ツール）。
+- [x] `AGENTS.md` / [`docs/architecture/directory-layout.md`](../../../architecture/directory-layout.md) と矛盾しない。
 
 ## 目標ディレクトリ（リポジトリルート基準）
 
@@ -52,17 +52,22 @@ chatmock/
 
 ## タスク
 
-- [ ] `src/app/page.tsx` — `SupportChatScreen` 等を組み立てるだけに近づける。
-- [ ] `src/app/api/chat/route.ts` — 薄いオーケストレータ（E05 で `runAgent` 接続）。
-- [ ] `src/agent/instructions.ts` — system prompt（E03）。
-- [ ] `src/agent/tools.ts` — `vertex_search` schema（E03）。
-- [ ] `src/agent/run-agent.ts` — Responses API ループ（E05）。
-- [ ] `src/vertex-ai/search.ts` / `auth.ts` / `types.ts`（E04）。
-- [ ] `src/features/support-chat/` — Chat UI・`postChat` クライアント・型。
-- [ ] `tsconfig` の `paths`: `@/*` → `./src/*`。
-- [ ] `.gitignore` に `.env.local` が含まれることを確認。
+- [x] `src/app/page.tsx` — `SupportChatScreen` 等を組み立てるだけに近づける。
+- [x] `src/app/api/chat/route.ts` — 薄いオーケストレータ（E05 で `runAgent` 接続）。
+- [x] `src/agent/instructions.ts` — system prompt（E03）。
+- [x] `src/agent/tools.ts` — `vertex_search` schema（E03）。
+- [x] `src/agent/run-agent.ts` — Responses API ループ（E05）。
+- [x] `src/vertex-ai/search.ts` / `auth.ts` / `types.ts`（E04）。
+- [x] `src/features/support-chat/` — Chat UI・`postChat` クライアント・型。
+- [x] `tsconfig` の `paths`: `@/*` → `./src/*`。
+- [x] `.gitignore` に `.env.local` が含まれることを確認（併せて `.env.local.example` は `!.env.local.example` でコミット可）。
 
 ## 技術メモ
 
 - **フロント feature** は `agent` / `vertex-ai` を **import しない**。API は `/api/chat` のみ。
-- `server-only` でサーバモジュールをマークする（`src/agent` / `src/vertex-ai` の該当ファイル）。
+- `server-only` でサーバモジュールをマークする（`src/agent` 全主要モジュール・`src/vertex-ai` の `auth` / `search`）。
+
+## 実装メモ（完了時点）
+
+- `src/shared/*` と `features/support-chat/contexts` / `hooks` は `.gitkeep` でパスのみ確保。
+- `run-agent` は E05 までスタブ（`Error` スロー）可。

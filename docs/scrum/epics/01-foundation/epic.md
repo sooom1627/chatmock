@@ -1,5 +1,12 @@
 # E01 — ディレクトリ scaffold と環境設定
 
+## 状態
+
+**完了**（リポジトリ実装とドキュメントを同期済み）。
+
+- ストーリー: [E01-S01](./story-01-directory-scaffold.md) · [E01-S02](./story-02-environment-variables.md)
+- リポジトリ: [`.env.local.example`](../../../../.env.local.example)、[`README.md`](../../../../README.md)（セットアップ）、[`directory-layout.md`](../../../architecture/directory-layout.md) との整合
+
 ## ゴール
 
 最初から **責務を分離**したディレクトリを置き、後続の web search / FAQ / observability 追加でも構造が崩れにくい土台を作る。

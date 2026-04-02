@@ -12,7 +12,7 @@
 
 | ID | ディレクトリ | 要約 |
 |----|--------------|------|
-| E01 | [`epics/01-foundation`](./epics/01-foundation/) | ディレクトリ scaffold と環境変数 |
+| E01 | [`epics/01-foundation`](./epics/01-foundation/) | ディレクトリ scaffold と環境変数（**完了**・[`epic.md`](./epics/01-foundation/epic.md) 参照） |
 | E02 | [`epics/02-minimal-ui`](./epics/02-minimal-ui/) | 最低限チャット UI（非ストリーミング） |
 | E03 | [`epics/03-agent-core`](./epics/03-agent-core/) | instructions と単一ツール定義 |
 | E04 | [`epics/04-vertex-server`](./epics/04-vertex-server/) | Google 認証と Vertex AI Search 呼び出し |

@@ -10,8 +10,8 @@
 
 ## 受け入れ基準
 
-- [ ] `lib/vertex/search.ts` が `auth.ts` のトークンで Discovery Engine **検索系**エンドポイントを呼ぶ（REST 推奨の初期方針）。
-- [ ] `lib/vertex/types.ts` に正規化後の型がある。
+- [ ] `src/vertex-ai/search.ts` が `auth.ts` のトークンで Discovery Engine **検索系**エンドポイントを呼ぶ（REST 推奨の初期方針）。
+- [ ] `src/vertex-ai/types.ts` に正規化後の型がある。
 - [ ] 長大レスポンスは **上位件数**に切り詰め、HTML ノイズ除去方針がコメントまたは `AGENTS.md` と整合。
 
 ## タスク

@@ -26,4 +26,5 @@
 ## 関連ドキュメント
 
 - [`../project-overview.md`](../project-overview.md) — プロダクト概要・意思決定
+- [`../architecture/directory-layout.md`](../architecture/directory-layout.md) — **feature / agent / vertex-ai** のディレクトリ方針と接合点
 - [`../../AGENTS.md`](../../AGENTS.md) — 技術スタック・不変条件

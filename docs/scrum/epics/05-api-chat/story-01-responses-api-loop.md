@@ -12,7 +12,7 @@
 
 - [ ] `route.ts` は入力パース、ステータスコード、`run-agent` 呼び出し、レスポンス返却に主眼を置く（ビジネスロジックは `lib`）。
 - [ ] `run-agent.ts` が **1 往復またはループ**で tool を処理し、モデル出力とツール結果を **Responses API の流儀**に沿って関連付ける。
-- [ ] tool 名 `vertex_search` が `lib/vertex/search.ts` にディスパッチされる。
+- [ ] tool 名 `vertex_search` が `src/vertex-ai/search.ts` にディスパッチされる。
 
 ## タスク
 

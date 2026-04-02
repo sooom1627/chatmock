@@ -32,12 +32,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## ランタイム構成
 
 ```text
-Browser (useChat)
-    → POST/GET … /api/chat  (SSE 応答)
-        → lib/agent/run-agent.ts など
+Browser (features/support-chat)
+    → POST /api/chat  (将来 SSE)
+        → src/agent/run-agent.ts
             → OpenAI (stream + tools)
                 → tool: vertex_search
-                    → lib/vertex/search.ts → Vertex AI Search
+                    → src/vertex-ai/search.ts → Vertex AI Search
 ```
 
 - **単一デプロイ単位**: UI・BFF・ツール実行は同一 Next.js プロセス（または同一アプリのサーバ）に置く。Vertex 専用の別サービスを立てない。
@@ -49,31 +49,35 @@ Browser (useChat)
 
 | コンポーネント | 責務 |
 |----------------|------|
-| `app/api/chat/route.ts` | リクエスト受付、エージェント実行のオーケストレーション、**SSE 出力**。薄く保つ。 |
-| `lib/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループの制御。 |
-| `lib/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
-| `lib/agent/instructions.ts` | system / developer メッセージ。**トーン・ツール発火の詳細方針**は overview と二重管理しない。コードを正とする。 |
-| `lib/vertex/*` | 認証、検索 API、**結果の正規化**（モデルへ渡す前処理）。 |
-| `components/chat/Chat.tsx` | `useChat`、入力・履歴表示。ビジネスロジックを持たない。 |
+| `src/app/api/chat/route.ts` | **接合点**: リクエスト受付、エージェント実行の起動、**SSE 出力**（段階導入）。薄く保つ。 |
+| `src/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループ。Vertex は **この層からのみ** `src/vertex-ai` を呼ぶ。 |
+| `src/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
+| `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
+| `src/vertex-ai/*` | 認証、検索 API、**結果の正規化**。 |
+| `src/features/support-chat/*` | **フロントレイヤー**: UI・`api/post-chat`・型。`agent` / `vertex-ai` を import しない。 |
 
 ---
 
-## リポジトリ構成（目標レイアウト）
+## リポジトリ構成（feature-based・三層）
+
+詳細・Expo 例との対応は [`docs/architecture/directory-layout.md`](./docs/architecture/directory-layout.md)。
 
 ```text
-app/
-  page.tsx
-  api/chat/route.ts
-components/chat/Chat.tsx
-lib/agent/instructions.ts
-lib/agent/tools.ts
-lib/agent/run-agent.ts
-lib/vertex/auth.ts
-lib/vertex/search.ts
-lib/vertex/types.ts
+src/
+  app/                    # Next.js App Router（ルーティング・API 入口）
+    page.tsx
+    api/chat/route.ts
+  features/support-chat/  # フロントエンド feature
+    api/, components/, hooks/, screens/, types/, contexts/, docs/
+  agent/                  # エージェントレイヤー（サーバのみ）
+    instructions.ts, tools.ts, run-agent.ts
+  vertex-ai/              # Vertex AI Search レイヤー（サーバのみ）
+    auth.ts, search.ts, types.ts
+  shared/                 # 横断 UI / util（最小限）
+  config/
 ```
 
-未作成のパスはマイルストーンで追加。
+`@/*` は `./src/*` に解決される（`tsconfig.json` の `paths`）。
 
 ---
 
@@ -96,7 +100,7 @@ lib/vertex/types.ts
 
 - **名前**: `vertex_search`（実装でリネームする場合は `tools.ts` と instructions を一括更新）。
 - **実行場所**: サーバのみ。クライアントから Vertex を直接呼ばない。
-- **入力/出力**: `lib/vertex/types.ts` で型を固定。モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
+- **入力/出力**: `src/vertex-ai/types.ts` で型を固定。モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
 
 ---
 
@@ -111,7 +115,7 @@ lib/vertex/types.ts
 
 ## 実装ルール（エージェントが守ること）
 
-1. Route Handler にドメインロジックを詰め込みすぎない → `lib/` へ。
+1. Route Handler にドメインロジックを詰め込みすぎない → `src/agent` / `src/vertex-ai` へ。
 2. **Backend 疎通 → ツール → UI** の優先順。
 3. 検索 0 件は **正常系**。ユーザー向けコピーは overview の「エラーハンドリング」と整合。
 4. 長い検索結果は **上位 N 件**に切り詰め、ノイズ除去してから LLM へ。
@@ -151,3 +155,4 @@ lib/vertex/types.ts
 
 - [`docs/project-overview.md`](./docs/project-overview.md) — プロジェクト概要、意思決定の背景、スコープ、エージェントの振る舞い方針（**annotation は本文外の HTML コメント**）。
 - [`docs/scrum/README.md`](./docs/scrum/README.md) — **エピック / ストーリー / タスク**（実装順・垂直分割バックログ。マイルストーン表記は本ファイルの M* とは粒度が異なる場合あり）。
+- [`docs/architecture/directory-layout.md`](./docs/architecture/directory-layout.md) — **ディレクトリ方針**（feature / agent / vertex-ai の分離と接合点）。

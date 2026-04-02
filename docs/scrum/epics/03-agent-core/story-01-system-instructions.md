@@ -10,7 +10,7 @@
 
 ## 受け入れ基準
 
-- [ ] `lib/agent/instructions.ts` に `SYSTEM_INSTRUCTIONS`（または同等）が export されている。
+- [ ] `src/agent/instructions.ts` に `SYSTEM_INSTRUCTIONS`（または同等）が export されている。
 - [ ] 次が明示されている: 簡潔回答、`vertex_search` の利用条件、政策・URL・捏造禁止、検索が無力なら検証できなかった旨、引用時は URL。
 - [ ] 「完璧な文案」とより **ツール発火条件の明確さ**を優先したドラフトである。
 

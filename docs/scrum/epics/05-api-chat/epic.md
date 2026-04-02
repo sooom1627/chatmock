@@ -2,7 +2,7 @@
 
 ## ゴール
 
-`app/api/chat/route.ts` が **問い合わせ受付 → OpenAI Responses API → tool 実行 → 再投入 → 最終テキスト返却** の責務だけを持ち、肥大化した処理は `lib/agent/run-agent.ts` に委譲する。
+`src/app/api/chat/route.ts` が **問い合わせ受付 → OpenAI Responses API → tool 実行 → 再投入 → 最終テキスト返却** の責務だけを持ち、肥大化した処理は `src/agent/run-agent.ts` に委譲する。
 
 ## 垂直スライス
 

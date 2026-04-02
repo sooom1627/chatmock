@@ -6,7 +6,7 @@
 
 ## ストーリー（契約）
 
-`lib/vertex/auth.ts` が **再利用可能な形**で Google **access token** を返し、`search.ts` から呼べる。
+`src/vertex-ai/auth.ts` が **再利用可能な形**で Google **access token** を返し、`search.ts` から呼べる。
 
 ## 受け入れ基準
 

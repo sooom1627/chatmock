@@ -1,4 +1,4 @@
-# E01-S01 — ディレクトリ scaffold（責務分離）
+# E01-S01 — ディレクトリ scaffold（責務分離・feature-based）
 
 ## エピック
 
@@ -6,54 +6,63 @@
 
 ## ストーリー（ユーザー価値）
 
-開発者が **どこに何を書くか** を迷わず、後からツール・検索・可観測性を足しても **単一責任のまま拡張**できる。
+開発者が **どこに何を書くか** を迷わず、**フロント / エージェント / Vertex** の三層が崩れず、後からツール・検索・可観測性を足しても **単一責任のまま拡張**できる。
 
 ## 受け入れ基準
 
 - [ ] 下記ツリー相当のパスがリポジトリに存在する（中身はプレースホルダーで可）。
-- [ ] 各ファイルの **単一責務** が README またはコメント 1 行で分かる。
-- [ ] `AGENTS.md` / 本ドキュメントのパス記述と矛盾しない。
+- [ ] **接合点**が文書化されている: `src/app/api/chat/route.ts`（HTTP）、`run-agent` → `vertex-ai`（ツール）。
+- [ ] `AGENTS.md` / [`docs/architecture/directory-layout.md`](../../../architecture/directory-layout.md) と矛盾しない。
 
 ## 目標ディレクトリ（リポジトリルート基準）
 
+詳細は **[`docs/architecture/directory-layout.md`](../../../architecture/directory-layout.md)** を正とする。
+
 ```text
 chatmock/
-  app/
-    page.tsx
-    api/
-      chat/
-        route.ts
-  lib/
+  src/
+    app/
+      page.tsx
+      layout.tsx
+      globals.css
+      api/chat/route.ts
+    features/support-chat/
+      api/
+      components/     # ChatWindow, ChatInput, MessageList
+      contexts/
+      hooks/
+      screens/
+      types/
+      docs/
+      index.ts
     agent/
       instructions.ts
       tools.ts
       run-agent.ts
-    vertex/
+      index.ts
+    vertex-ai/
       auth.ts
       search.ts
       types.ts
-  components/
-    chat/
-      ChatWindow.tsx
-      ChatInput.tsx
-      MessageList.tsx
+      index.ts
+    shared/
+      components/, hooks/, types/, utils/
+    config/
 ```
 
 ## タスク
 
-- [ ] `app/page.tsx` — チャット画面のエントリ（子を組み立てるだけに近づける）。
-- [ ] `app/api/chat/route.ts` — フロントからの問い合わせ受付（実装は E05 で本格化、プレースホルダー可）。
-- [ ] `lib/agent/instructions.ts` — Customer Service 相当 system prompt（E03 で文案確定）。
-- [ ] `lib/agent/tools.ts` — `vertex_search` の JSON schema（E03）。
-- [ ] `lib/agent/run-agent.ts` — Responses API の 1 往復またはループ（E05 と連携）。
-- [ ] `lib/vertex/search.ts` — Discovery Engine / Vertex AI Search 呼び出し（E04）。
-- [ ] `lib/vertex/auth.ts` — Google アクセストークン取得（E04）。
-- [ ] `lib/vertex/types.ts` — 検索結果正規化用の型（title / url / snippet / score 等）。
-- [ ] `components/chat/ChatWindow.tsx` — レイアウトまたはコンテナ。
-- [ ] `components/chat/ChatInput.tsx` — 入力・送信。
-- [ ] `components/chat/MessageList.tsx` — メッセージ一覧表示。
+- [ ] `src/app/page.tsx` — `SupportChatScreen` 等を組み立てるだけに近づける。
+- [ ] `src/app/api/chat/route.ts` — 薄いオーケストレータ（E05 で `runAgent` 接続）。
+- [ ] `src/agent/instructions.ts` — system prompt（E03）。
+- [ ] `src/agent/tools.ts` — `vertex_search` schema（E03）。
+- [ ] `src/agent/run-agent.ts` — Responses API ループ（E05）。
+- [ ] `src/vertex-ai/search.ts` / `auth.ts` / `types.ts`（E04）。
+- [ ] `src/features/support-chat/` — Chat UI・`postChat` クライアント・型。
+- [ ] `tsconfig` の `paths`: `@/*` → `./src/*`。
 - [ ] `.gitignore` に `.env.local` が含まれることを確認。
 
 ## 技術メモ
 
-- 最初は **空実装・ TODO コメント** でよい。E06 のマイルストーン順に肉付けする。
+- **フロント feature** は `agent` / `vertex-ai` を **import しない**。API は `/api/chat` のみ。
+- `server-only` でサーバモジュールをマークする（`src/agent` / `src/vertex-ai` の該当ファイル）。

@@ -10,7 +10,7 @@
 
 ## 受け入れ基準
 
-- [ ] `lib/agent/tools.ts` にツール定義が集約されている。
+- [ ] `src/agent/tools.ts` にツール定義が集約されている。
 - [ ] `vertex_search` のみ（追加ツールなし）。
 - [ ] パラメータ: `query` 必須、`top_k` 任意（1〜10）、`additionalProperties: false`。
 

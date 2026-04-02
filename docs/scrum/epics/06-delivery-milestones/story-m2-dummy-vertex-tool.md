@@ -17,7 +17,7 @@
 ## タスク
 
 - [ ] E03-S02: `TOOLS` を API に渡す。
-- [ ] `lib/vertex/search.ts` に **feature flag または環境変数**でダミー分岐を入れる。
+- [ ] `src/vertex-ai/search.ts` に **feature flag または環境変数**でダミー分岐を入れる。
 - [ ] E05: tool ループが **1 回以上**回り、再投入後に最終テキストが得られる。
 
 ## 技術メモ

@@ -1,0 +1,152 @@
+# AGENTS — 実装・自動エージェント向け
+
+このファイルは **技術スタック、境界、ディレクトリ、不変条件** を中心に書く。プロダクトの目的・背景・意思決定の説明は [`docs/project-overview.md`](./docs/project-overview.md)（HTML コメントによる annotation 付き）を参照。
+
+---
+
+<!-- BEGIN:nextjs-agent-rules -->
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+<!-- END:nextjs-agent-rules -->
+
+---
+
+## 技術スタック
+
+| 区分 | 採用 | 備考 |
+|------|------|------|
+| フレームワーク | **Next.js** App Router | `app/` 構成。`package.json` のバージョンに従う（現状 **16.2.2**）。 |
+| UI | **React** | 現状 **19.2.x**。 |
+| スタイル | **Tailwind CSS** | v4（`@tailwindcss/postcss`）。 |
+| 言語 | **TypeScript** | |
+| チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
+| LLM | **OpenAI** | **Responses API** + streaming、function / tool calling。`openai` 公式 SDK。 |
+| 社内ドキュメント検索 | **Vertex AI Search** | Next.js サーバ内から **REST/クライアント**で呼ぶ。別ホスト化しない。 |
+| GCP 認証（予定） | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
+
+※ OpenAI / AI SDK / `google-auth-library` はマイルストーンに応じて追加する。追加時はこの表と `package.json` を同期すること。
+
+---
+
+## ランタイム構成
+
+```text
+Browser (useChat)
+    → POST/GET … /api/chat  (SSE 応答)
+        → lib/agent/run-agent.ts など
+            → OpenAI (stream + tools)
+                → tool: vertex_search
+                    → lib/vertex/search.ts → Vertex AI Search
+```
+
+- **単一デプロイ単位**: UI・BFF・ツール実行は同一 Next.js プロセス（または同一アプリのサーバ）に置く。Vertex 専用の別サービスを立てない。
+- **通信**: チャット応答は **SSE 必須**（`useChat` との整合）。
+
+---
+
+## コンポーネント責務（システム境界）
+
+| コンポーネント | 責務 |
+|----------------|------|
+| `app/api/chat/route.ts` | リクエスト受付、エージェント実行のオーケストレーション、**SSE 出力**。薄く保つ。 |
+| `lib/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループの制御。 |
+| `lib/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
+| `lib/agent/instructions.ts` | system / developer メッセージ。**トーン・ツール発火の詳細方針**は overview と二重管理しない。コードを正とする。 |
+| `lib/vertex/*` | 認証、検索 API、**結果の正規化**（モデルへ渡す前処理）。 |
+| `components/chat/Chat.tsx` | `useChat`、入力・履歴表示。ビジネスロジックを持たない。 |
+
+---
+
+## リポジトリ構成（目標レイアウト）
+
+```text
+app/
+  page.tsx
+  api/chat/route.ts
+components/chat/Chat.tsx
+lib/agent/instructions.ts
+lib/agent/tools.ts
+lib/agent/run-agent.ts
+lib/vertex/auth.ts
+lib/vertex/search.ts
+lib/vertex/types.ts
+```
+
+未作成のパスはマイルストーンで追加。
+
+---
+
+## 環境変数
+
+| 変数 | 用途 |
+|------|------|
+| `OPENAI_API_KEY` | OpenAI API |
+| `OPENAI_MODEL` | 既定モデル ID |
+| `GOOGLE_CLOUD_PROJECT` | GCP プロジェクト |
+| `GOOGLE_CLOUD_LOCATION` | 例: `global` |
+| `VERTEX_ENGINE_ID` | Vertex AI Search のデータストア / エンジン識別子（命名は実装時の API に合わせる） |
+| `GOOGLE_APPLICATION_CREDENTIALS` | ローカル等での SA JSON パス |
+
+`.env.local` はコミットしない。
+
+---
+
+## ツール契約
+
+- **名前**: `vertex_search`（実装でリネームする場合は `tools.ts` と instructions を一括更新）。
+- **実行場所**: サーバのみ。クライアントから Vertex を直接呼ばない。
+- **入力/出力**: `lib/vertex/types.ts` で型を固定。モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
+
+---
+
+## 不変条件（運用・設計）
+
+1. Vertex のための **追加ホスト / 専用中継サービス**を増やさない。
+2. チャット応答は **SSE**（ストリーミング後回しにしない）。
+3. 検索ツールは **初期は 1 本**（`vertex_search` のみ）。
+4. **OpenAI** と **Vertex 呼び出し**の責務を混ぜない（境界は上表）。
+
+---
+
+## 実装ルール（エージェントが守ること）
+
+1. Route Handler にドメインロジックを詰め込みすぎない → `lib/` へ。
+2. **Backend 疎通 → ツール → UI** の優先順。
+3. 検索 0 件は **正常系**。ユーザー向けコピーは overview の「エラーハンドリング」と整合。
+4. 長い検索結果は **上位 N 件**に切り詰め、ノイズ除去してから LLM へ。
+
+---
+
+## エラー時の振る舞い（技術）
+
+| 事象 | 振る舞い |
+|------|----------|
+| Vertex 呼び出し失敗 | SSE でユーザー向けに検索不能を伝えつつ終了。詳細はサーバログのみ。 |
+| 検索 0 件 | 正常完了扱い。モデルに「見つからなかった」と回答させる。 |
+| OpenAI 失敗 | SSE 終了、クライアントに汎用エラー。スタックや生メッセージを UI に出さない。 |
+
+---
+
+## マイルストーン（技術チェックリスト）
+
+| ID | 内容 |
+|----|------|
+| M1 | `useChat` + `/api/chat` ダミー SSE |
+| M2 | OpenAI streaming（ツールなし） |
+| M3 | `vertex_search` ダミー応答で tool ループ検証 |
+| M4 | Vertex 実呼び出し + 正規化 |
+| M5 | instructions / パラメータ調整 |
+| M6 | 直近 N ターンの履歴 |
+
+---
+
+## 初期スコープ外（短リスト）
+
+マルチツール本番運用、マルチエージェント、管理画面、監査 UI、複雑な citation パイプライン、human-in-the-loop、_evaluation 基盤、マルチテナント。詳細は overview。
+
+---
+
+## 関連ドキュメント
+
+- [`docs/project-overview.md`](./docs/project-overview.md) — プロジェクト概要、意思決定の背景、スコープ、エージェントの振る舞い方針（**annotation は本文外の HTML コメント**）。

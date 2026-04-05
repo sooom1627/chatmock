@@ -9,7 +9,8 @@
 
 伊勢丹新宿店の問い合わせ対応チャットボットのバックエンドエージェント。
 **OpenAI 公式フレームワーク（Model / Tools / Instructions+Guardrails）** に準拠した
-単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）を組み合わせる。
+単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）と
+公式イベント一覧（`mistore_events` → mistore `events.json`）を組み合わせる。
 Guardrails は OpenAI Agents SDK の 3 型（Input / Output / Tool）パターンを採用し、
 Observability は trace-first 方式で構造化ログを出力する。
 
@@ -29,15 +30,16 @@ src/agent/
 ├── model/
 │   └── config.ts               # [Model] env 集約・OpenAI client 生成
 ├── tools/
-│   ├── schemas.ts              # [Tools] vertex_search の JSON Schema
+│   ├── schemas.ts              # [Tools] vertex_search / mistore_events の JSON Schema
 │   ├── vertex-search.ts        # [Tools] vertex_search の実行ハンドラ
+│   ├── mistore-events.ts       # [Tools] mistore_events（公式 events.json 取得・正規化）
 │   ├── registry.ts             # [Tools] name → handler の Map + executeToolCall
 │   └── index.ts                # [Tools] 公開 API・createDefaultRegistry
 ├── guardrails/
 │   ├── types.ts                # [Guardrails] Input/Output/Tool 3 型定義
 │   ├── output.ts               # [Guardrails] URL ドメイン・内部リーク検知
 │   └── index.ts                # [Guardrails] runOutputGuardrails・デフォルトセット
-├── instructions.ts             # [Instructions] システムプロンプト（9 セクション）
+├── instructions/               # [Instructions] システムプロンプト（9 セクション + index.ts で結合）
 ├── loop.ts                     # [Orchestration] ツールループ実行
 ├── observability.ts            # [Observability] 構造化トレースイベント
 ├── types.ts                    # 共通型 (AgentInput, AgentResult, buildModelInput)
@@ -50,8 +52,8 @@ src/agent/
 | OpenAI フレームワーク要素 | 対応ファイル |
 |--------------------------|-------------|
 | **Model** | `model/config.ts` |
-| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/registry.ts` |
-| **Instructions** | `instructions.ts` |
+| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/mistore-events.ts`, `tools/registry.ts`, `tools/index.ts` |
+| **Instructions** | `instructions/index.ts`（各セクションは `instructions/*.ts`） |
 | **Guardrails** | `guardrails/types.ts`, `guardrails/output.ts` |
 
 ---
@@ -61,10 +63,12 @@ src/agent/
 | ファイル | 責務 | 依存先 |
 |----------|------|--------|
 | `model/config.ts` | env パース集約・OpenAI client 生成 | `openai` |
-| `tools/schemas.ts` | `vertex_search` の FunctionTool 定義 | なし |
+| `tools/schemas.ts` | `vertex_search` / `mistore_events` の FunctionTool 定義 | なし |
 | `tools/vertex-search.ts` | Vertex AI Search の呼び出しと結果正規化 | `src/vertex-ai/search.ts` |
+| `tools/mistore-events.ts` | 公式 `events.json` の取得・開催中フィルタ・正規化・参照ソースマージ | なし（HTTP GET のみ） |
 | `tools/registry.ts` | ToolHandler 型・ToolRegistry・executeToolCall | なし |
-| `instructions.ts` | システムプロンプト（9 セクション構成） | なし |
+| `tools/index.ts` | `TOOL_SCHEMAS`・`createDefaultRegistry` の公開 | `schemas`, `registry`, 各ハンドラ |
+| `instructions/index.ts` | 9 セクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export | `instructions/*.ts` |
 | `guardrails/types.ts` | GuardrailResult・3 型のインターフェース定義 | なし |
 | `guardrails/output.ts` | URL ドメイン制限・内部情報リーク検知 | なし |
 | `loop.ts` | OpenAI ストリーム・ツールループ・assertResponseHealthy | `model/config.ts`, `tools/registry.ts`, `observability.ts` |
@@ -84,6 +88,7 @@ sequenceDiagram
     participant Loop as executeLoop (loop.ts)
     participant Registry as ToolRegistry
     participant Search as Vertex AI Search
+    participant Mistore as mistore events.json
     participant Guardrails as runOutputGuardrails
 
     Route->>Facade: runAgent({ userMessage, history, signal, onTextDelta })
@@ -101,6 +106,14 @@ sequenceDiagram
         Loop->>Registry: executeToolCall(registry, call, context)
         Registry->>Search: searchSupportDocs({ query })
         Search-->>Registry: NormalizedSearchHit[]
+        Registry-->>Loop: function_call_output
+        Loop->>Loop: streamResponseRound() — previous_response_id で継続
+        Loop-->>Route: onTextDelta → SSE
+        Loop-->>Facade: { text, sources }
+    else function_call: mistore_events
+        Loop->>Registry: executeToolCall(registry, call, context)
+        Registry->>Mistore: fetch(events.json) → 正規化
+        Mistore-->>Registry: NormalizedMistoreEvent[]
         Registry-->>Loop: function_call_output
         Loop->>Loop: streamResponseRound() — previous_response_id で継続
         Loop-->>Route: onTextDelta → SSE
@@ -123,9 +136,12 @@ flowchart TD
     HasCall -->|No| Done[return text + sources]
     HasCall -->|Yes| Exec[executeToolCall via ToolRegistry]
     Exec --> Dispatch{registry.get 成功?}
-    Dispatch -->|Yes| Handler[vertexSearchHandler → searchSupportDocs]
+    Dispatch -->|Yes| Pick{which_tool}
+    Pick -->|vertex_search| Handler[vertexSearchHandler → searchSupportDocs]
+    Pick -->|mistore_events| MistoreH[mistoreEventsHandler → events.json]
     Dispatch -->|No| Unknown[error: unknown_tool]
     Handler --> Output[function_call_output JSON]
+    MistoreH --> Output
     Unknown --> Output
     Output --> Guard{rounds < maxRounds?}
     Guard -->|Yes| Next[streamResponseRound — previous_response_id]
@@ -161,6 +177,12 @@ flowchart TD
 
 // 異常: 未登録ツール
 { "error": "unknown_tool", "name": "...", "message": "This tool is not available." }
+
+// mistore_events — 正常: 開催中イベント（0 件も正常）
+{ "events": [{ "title": "...", "floor": "...", "startDate": "...", "endDate": "...", "url": "...", "description": "..." }] }
+
+// mistore_events — 異常: 取得失敗
+{ "error": "fetch_failed" }
 ```
 
 ---
@@ -182,7 +204,7 @@ OpenAI Agents SDK の 3 型ガードレールパターンに対応している�
 
 | 名前 | ルール |
 |------|--------|
-| `url_domain_restriction` | `isetan.mistore.jp`, `www.isetan.mistore.jp`, `mi-journey.jp` 以外の URL を検出 |
+| `url_domain_restriction` | `isetan.mistore.jp`, `www.isetan.mistore.jp`, `www.mistore.jp`, `mistore.jp`, `mi-journey.jp` 以外の URL を検出 |
 | `internal_leak_detection` | スタックトレース・エラーメッセージ・環境変数名のリーク検出 |
 
 ---
@@ -204,19 +226,22 @@ OpenAI Agents SDK の 3 型ガードレールパターンに対応している�
 - **開発環境**: `console.log("[trace]", JSON.stringify(event))` で出力
 - **本番環境**: ノーオペレーション（将来 OpenTelemetry 等に差し替え可能）
 
+`tool_result` の `hitCount` は `loop.ts` がツール出力 JSON の `hits` 配列長からのみ設定する。
+`mistore_events` は `events` を返すため、成功時でも `hitCount` は `undefined` になりうる（`error` の有無で失敗判定は可能）。
+
 ---
 
 ## 8. システムプロンプト設計
 
-`instructions.ts` は 9 つのセクションを `---` 区切りで結合する。
-各セクションは独立した `const` で、変更差分を局所化する。
+`instructions/index.ts` が 9 つのセクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export する。
+各セクションは `instructions/*.ts` の独立した `const` で、変更差分を局所化する。
 
 | セクション | 内容 |
 |------------|------|
 | `ROLE` | 伊勢丹新宿店の案内スタッフとしての人格 |
 | `RESPONSE_POLICY` | チャット完結・3-5 文・敬語 |
 | `QUESTION_CLASSIFICATION` | 3 パターン分類 + 聞き返しルール |
-| `SEARCH_GUIDELINES` | 検索判断・クエリ組み立て・同義語 |
+| `SEARCH_GUIDELINES` | `vertex_search` / `mistore_events` の使い分け・検索判断・クエリ組み立て・同義語 |
 | `CONTEXT_RESOLUTION` | フォローアップの文脈補完 |
 | `ANSWER_RULES` | 回答の組み立て 5 原則 |
 | `TOOL_OUTPUT` | ツール出力の解釈 + 3 段階フォールバック |
@@ -249,6 +274,8 @@ flowchart LR
 |------|---------------------|-------------------|
 | Vertex 検索失敗 | `search_failed` をツール出力として返す | instructions に従い「検索ができない状態です」と案内 |
 | 検索 0 件 | `{ "hits": [] }` をツール出力として返す | 3 段階フォールバック（再検索 → 案内先マップ → 次のアクション） |
+| mistore 取得失敗 | `fetch_failed` をツール出力として返す | instructions に従い催物場インフォメーション等へ案内 |
+| mistore 開催中 0 件 | `{ "events": [] }` をツール出力として返す | 現在開催中の催事なしとして回答（正常系） |
 | OpenAI レスポンス失敗 | `assertResponseHealthy()` で throw | route.ts が SSE で汎用エラーメッセージを送出 |
 | ツールループ上限超過 | `output_text` があればそれを返す。なければ定型文 | 「処理が長くなりすぎたため…」 |
 | リクエストタイムアウト | AbortSignal による中断 | route.ts が SSE でタイムアウトメッセージを送出 |
@@ -276,7 +303,7 @@ Vertex 関連の環境変数は [`src/vertex-ai/`](../vertex-ai/) を参照。
 |------|----------|------|
 | ツール追加 | `tools/schemas.ts` にスキーマ追加、`tools/` に新ハンドラ作成、`tools/index.ts` の `createDefaultRegistry` にエントリ追加 | `loop.ts` は変更不要 |
 | Guardrails 強化 | `guardrails/output.ts` にルール追加 / `guardrails/index.ts` の `DEFAULT_OUTPUT_GUARDRAILS` を更新 | LLM ベースへの切り替えも同一インターフェースで対応可 |
-| プロンプト調整 | `instructions.ts` の該当セクション | セクション単位で差分が閉じる設計 |
+| プロンプト調整 | `instructions/*.ts` の該当セクション | セクション単位で差分が閉じる設計 |
 | 履歴上限変更 | 環境変数 `CHAT_HISTORY_MAX_MESSAGES` | コード変更不要 |
 | 出力長変更 | 環境変数 `OPENAI_MAX_OUTPUT_TOKENS` | コード変更不要 |
 | Observability 強化 | `observability.ts` の `createTracer` を OTel Exporter 等に差し替え | TraceEvent 型は維持 |

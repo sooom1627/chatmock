@@ -4,6 +4,8 @@ import type { OutputGuardrail, GuardrailResult } from "./types";
 const ALLOWED_DOMAINS = [
   "isetan.mistore.jp",
   "www.isetan.mistore.jp",
+  "www.mistore.jp",
+  "mistore.jp",
   "mi-journey.jp",
 ];
 

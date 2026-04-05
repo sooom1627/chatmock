@@ -3,8 +3,9 @@ import "server-only";
 import type { FunctionTool } from "openai/resources/responses/responses";
 
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
+export const MISTORE_EVENTS_TOOL_NAME = "mistore_events" as const;
 
-/** OpenAI Responses API (`responses.create` の `tools`) 向けの定義（1 本のみ）。 */
+/** OpenAI Responses API (`responses.create` の `tools`) 向けの定義。 */
 export const VERTEX_SEARCH_SCHEMA: FunctionTool = {
   type: "function",
   name: VERTEX_SEARCH_TOOL_NAME,
@@ -22,5 +23,19 @@ export const VERTEX_SEARCH_SCHEMA: FunctionTool = {
       },
     },
     required: ["query"],
+  },
+};
+
+export const MISTORE_EVENTS_SCHEMA: FunctionTool = {
+  type: "function",
+  name: MISTORE_EVENTS_TOOL_NAME,
+  strict: true,
+  description:
+    "伊勢丹新宿店で現在開催中のイベント・催事の一覧を取得する。開催フロア・期間・タイトルを含む。イベントの有無・フロア・日程を答える場合は必ずこのツールを使う。",
+  parameters: {
+    type: "object",
+    additionalProperties: false,
+    properties: {},
+    required: [],
   },
 };

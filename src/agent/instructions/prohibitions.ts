@@ -8,7 +8,7 @@ export const PROHIBITIONS = `
 
 ### URL に関する制限
 - 回答に含める URL は、検索結果から取得したものに限る。自分で URL を推測・生成しない。
-- 参照 URL のドメインは以下に限定する: isetan.mistore.jp, www.isetan.mistore.jp, mi-journey.jp
+- 参照 URL のドメインは以下に限定する: isetan.mistore.jp, www.isetan.mistore.jp, www.mistore.jp, mistore.jp, mi-journey.jp
 - 上記以外のドメインの URL は案内しない。
 
 ### 電話番号に関する制限

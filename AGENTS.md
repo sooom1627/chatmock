@@ -43,6 +43,8 @@ Browser (features/support-chat)
             → OpenAI Responses API + tools
                 → tool: vertex_search
                     → src/vertex-ai/search.ts → Vertex AI Search
+                → tool: mistore_events
+                    → mistore.jp 公式 events.json（HTTP GET、同一サーバ内）
 ```
 
 - **単一デプロイ単位**: UI・BFF・ツール実行は同一 Next.js プロセス（または同一アプリのサーバ）に置く。Vertex 専用の別サービスを立てない。
@@ -56,7 +58,7 @@ Browser (features/support-chat)
 |----------------|------|
 | `src/app/api/chat/route.ts` | **接合点**: リクエスト受付、エージェント実行の起動、**SSE 出力**（段階導入）。薄く保つ。 |
 | `src/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループ。Vertex は **この層からのみ** `src/vertex-ai` を呼ぶ。 |
-| `src/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
+| `src/agent/tools/` | `vertex_search` / `mistore_events` の **JSON schema** とハンドラ。 |
 | `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
 | `src/vertex-ai/*` | 認証（`auth.ts`）、**REST 検索**（`search.ts` + `getAccessToken`）、**結果の正規化**（`NormalizedSearchHit`、上位件数・スニペットの軽量 HTML 除去。0 件は `[]`）。詳細は `search.ts` のコメント。 |
 | `src/features/support-chat/*` | **フロントレイヤー**: UI・`useChat`（`/api/chat` SSE）・型。`agent` / `vertex-ai` を import しない。 |
@@ -104,9 +106,10 @@ src/
 
 ## ツール契約
 
-- **名前**: `vertex_search`（実装でリネームする場合は `tools.ts` と instructions を一括更新）。
-- **実行場所**: サーバのみ。クライアントから Vertex を直接呼ばない。
-- **入力/出力**: `src/vertex-ai/types.ts` で型を固定。モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
+- **`vertex_search`**: 実装でリネームする場合は `src/agent/tools/` と instructions を一括更新。
+- **`mistore_events`**: 伊勢丹新宿店公式 `events.json` を取得し、開催中イベントを正規化して返す。リネーム時も同上。
+- **実行場所**: サーバのみ。クライアントから Vertex や mistore を直接呼ばない。
+- **入力/出力**: Vertex 結果は `src/vertex-ai/types.ts` の `NormalizedSearchHit` に準拠。イベントはツール内で正規化し、モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
 
 ---
 
@@ -114,7 +117,7 @@ src/
 
 1. Vertex のための **追加ホスト / 専用中継サービス**を増やさない。
 2. チャット応答は **SSE**（ストリーミング後回しにしない）。
-3. 検索ツールは **初期は 1 本**（`vertex_search` のみ）。
+3. ツールは **`vertex_search`**（Vertex）と **`mistore_events`**（公式イベント JSON）の 2 本。いずれも同一 Next.js サーバ内で実行し、専用中継サービスは増やさない。
 4. **OpenAI** と **Vertex 呼び出し**の責務を混ぜない（境界は上表）。
 
 ---

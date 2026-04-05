@@ -205,6 +205,7 @@ async function toolOutputForCall(
 export async function runAgent(input: {
   userMessage: string;
   history?: { role: string; content: string }[];
+  signal?: AbortSignal;
 }): Promise<{
   text: string;
 }> {
@@ -221,12 +222,17 @@ export async function runAgent(input: {
 
   const modelInput = buildModelInput(input.userMessage, input.history);
 
-  let response = await client.responses.create({
-    model,
-    instructions: SYSTEM_INSTRUCTIONS,
-    tools: TOOLS,
-    input: modelInput,
-  });
+  const requestOpts = input.signal ? { signal: input.signal } : undefined;
+
+  let response = await client.responses.create(
+    {
+      model,
+      instructions: SYSTEM_INSTRUCTIONS,
+      tools: TOOLS,
+      input: modelInput,
+    },
+    requestOpts,
+  );
 
   let rounds = 0;
   while (rounds < MAX_TOOL_ROUNDS) {
@@ -241,13 +247,16 @@ export async function runAgent(input: {
       calls.map((c) => toolOutputForCall(c)),
     );
 
-    response = await client.responses.create({
-      model,
-      previous_response_id: response.id,
-      instructions: SYSTEM_INSTRUCTIONS,
-      tools: TOOLS,
-      input: toolOutputs,
-    });
+    response = await client.responses.create(
+      {
+        model,
+        previous_response_id: response.id,
+        instructions: SYSTEM_INSTRUCTIONS,
+        tools: TOOLS,
+        input: toolOutputs,
+      },
+      requestOpts,
+    );
     rounds += 1;
   }
 

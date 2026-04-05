@@ -21,7 +21,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | スタイル | **Tailwind CSS** | v4（`@tailwindcss/postcss`）。**UI のスタイリングは Tailwind を標準とする。** 配線・方針は下記「Tailwind CSS（エージェント向け）」。 |
 | 言語 | **TypeScript** | |
 | チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
-| LLM | **OpenAI** | **Responses API** + streaming、function / tool calling。`openai` 公式 SDK。 |
+| LLM | **OpenAI** | **Responses API** + function / tool calling（`openai` 公式 SDK）。チャット応答の **トークンストリームは未対応**（`runAgent` 完了後に UI SSE で本文を送出）。 |
 | 社内ドキュメント検索 | **Vertex AI Search** | 実行は **`src/vertex-ai/search.ts`** が Discovery Engine **v1 REST**（`:search`）で実施。型・proto 参照に `@google-cloud/discoveryengine` を利用可。Next.js サーバ内のみ。別ホスト化しない。 |
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
@@ -38,9 +38,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ```text
 Browser (features/support-chat)
-    → POST /api/chat  (将来 SSE)
+    → POST /api/chat  (UI message SSE, useChat)
         → src/agent/run-agent.ts
-            → OpenAI (stream + tools)
+            → OpenAI Responses API + tools
                 → tool: vertex_search
                     → src/vertex-ai/search.ts → Vertex AI Search
 ```
@@ -59,7 +59,7 @@ Browser (features/support-chat)
 | `src/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
 | `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
 | `src/vertex-ai/*` | 認証（`auth.ts`）、**REST 検索**（`search.ts` + `getAccessToken`）、**結果の正規化**（`NormalizedSearchHit`、上位件数・スニペットの軽量 HTML 除去。0 件は `[]`）。詳細は `search.ts` のコメント。 |
-| `src/features/support-chat/*` | **フロントレイヤー**: UI・`api/post-chat`・型。`agent` / `vertex-ai` を import しない。 |
+| `src/features/support-chat/*` | **フロントレイヤー**: UI・`useChat`（`/api/chat` SSE）・型。`agent` / `vertex-ai` を import しない。 |
 
 ---
 
@@ -145,9 +145,9 @@ src/
 | M1 | `useChat` + `/api/chat` ダミー SSE |
 | M2 | OpenAI streaming（ツールなし） |
 | M3 | `vertex_search`：tool ループ + Discovery Engine 実呼び出し + 正規化（**検索のダミー分岐は採用しない**。`docs/scrum/.../story-m2-dummy-vertex-tool.md`） |
-| M4 | 直近 N ターンの履歴（`/api/chat` の `history`、`run-agent` の `ResponseInput`、`CHAT_HISTORY_MAX_MESSAGES`） |
-| M5 | instructions / パラメータ調整 |
-| M6 | UI・エラー・SSE 本格化（E06-M5 相当） |
+| M4 | 直近 N ターンの履歴（`useChat` の `messages` → `run-agent` の `ResponseInput`、`CHAT_HISTORY_MAX_MESSAGES`） |
+| M5 | **E06-M5 実装済み**: `useChat` + UI メッセージ SSE、loading/timeout/汎用エラー、`instructions`（0件 vs 検索失敗の日本語方針）。旧チェックリストの **M6（UI・エラー・SSE）相当を含む**。 |
+| M6 | トークン単位 LLM ストリーム等の追加改善（未着手・任意） |
 
 ---
 

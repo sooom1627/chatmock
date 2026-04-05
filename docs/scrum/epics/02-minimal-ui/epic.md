@@ -16,4 +16,4 @@
 
 ## スコープ外
 
-- SSE / `useChat` の本格ストリーミング（後続マイルストーンで導入可。`AGENTS.md` の SSE 必須とは段階的に整合）。
+- SSE / `useChat` は **E06-M5** で `src/features/support-chat` と `/api/chat` に導入済み（本エピック当初は非ストリーミングスコープ）。

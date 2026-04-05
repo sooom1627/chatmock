@@ -20,7 +20,7 @@
 - [x] `SYSTEM_INSTRUCTIONS`（E03）と `TOOLS`（E03）を Responses API に渡す。
 - [x] モデルが `vertex_search` を返したら `searchSupportDocs({ query, topK? })` を実行（取得件数の既定は Vertex 層。ツールは `strict: true` のため `parameters` は `query` のみ）。
 - [x] ツール出力を **再投入**し、最終アシスタントメッセージを確定。
-- [x] HTTP 応答でクライアントが表示できる形にシリアライズ（JSON の `reply`、E02 `post-chat` と整合）。
+- [x] HTTP 応答でクライアントが表示できる形にシリアライズ（当初は JSON `reply` + `post-chat`。**E06-M5 以降**は UI メッセージ SSE + `useChat` の `messages` 本文に移行済み）。
 
 ## 技術メモ
 

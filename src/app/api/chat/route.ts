@@ -1,51 +1,159 @@
-import { NextResponse } from "next/server";
+import {
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  generateId,
+} from "ai";
+import type { UIMessage } from "ai";
 
 import { runAgent } from "@/agent";
 
+import { isUIMessageLike, uiMessagesToAgentInput } from "./parse-ui-messages";
+
 export const runtime = "nodejs";
 
-type Body = {
-  message?: string;
-  history?: { role: string; content: string }[];
-};
+const DEFAULT_CLIENT_TIMEOUT_MS = 120_000;
+const SERVER_TIMEOUT_BUFFER_MS = 10_000;
+
+const USER_FACING_AGENT_ERROR =
+  "応答を取得できませんでした。しばらくしてからもう一度お試しください。";
+const USER_FACING_TIMEOUT =
+  "一定時間内に応答が完了しませんでした。時間をおいて再度お試しください。";
+
+function parseTimeoutMs(envKey: string, fallback: number): number {
+  const raw = process.env[envKey];
+  if (raw === undefined || raw === "") {
+    return fallback;
+  }
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1) {
+    return fallback;
+  }
+  return n;
+}
+
+function mergeRequestAndTimeout(
+  request: Request,
+  timeoutMs: number,
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onReqAbort = () => controller.abort();
+  request.signal.addEventListener("abort", onReqAbort);
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      request.signal.removeEventListener("abort", onReqAbort);
+    },
+  };
+}
+
+function isAbortError(e: unknown): boolean {
+  return (
+    e instanceof DOMException && e.name === "AbortError"
+  ) || (e instanceof Error && e.name === "AbortError");
+}
 
 /**
- * チャット API。接合点: `runAgent` 実行。将来 SSE に拡張する。
+ * チャット API。`useChat` 向け UI メッセージ SSE。`runAgent` は接合点。
  */
 export async function POST(request: Request) {
-  let body: Body;
+  let body: unknown;
   try {
-    body = (await request.json()) as Body;
+    body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  const message = typeof body.message === "string" ? body.message.trim() : "";
-  if (!message) {
-    return NextResponse.json({ error: "message is required" }, { status: 400 });
-  }
-
-  if (process.env.NODE_ENV === "development") {
-    console.log("[api/chat] → runAgent", {
-      message,
-      historyTurns: body.history?.length ?? 0,
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
     });
   }
 
-  try {
-    const { text } = await runAgent({
-      userMessage: message,
-      history: body.history,
+  const rawMessages = (body as { messages?: unknown }).messages;
+  if (!Array.isArray(rawMessages)) {
+    return new Response(JSON.stringify({ error: "messages is required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
     });
-    if (process.env.NODE_ENV === "development") {
-      console.log("[api/chat] ← reply", text);
+  }
+
+  const messages: UIMessage[] = [];
+  for (const m of rawMessages) {
+    if (!isUIMessageLike(m)) {
+      return new Response(JSON.stringify({ error: "invalid message shape" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
     }
-    return NextResponse.json({ reply: text });
-  } catch (e) {
-    console.error("[api/chat]", e);
-    return NextResponse.json(
-      { error: "Chat request failed" },
-      { status: 502 },
+    messages.push(m);
+  }
+
+  const parsed = uiMessagesToAgentInput(messages);
+  if (!parsed) {
+    return new Response(
+      JSON.stringify({ error: "no valid user message in history" }),
+      {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      },
     );
   }
+
+  const clientMs = parseTimeoutMs(
+    "CHAT_CLIENT_TIMEOUT_MS",
+    DEFAULT_CLIENT_TIMEOUT_MS,
+  );
+  const serverMs = parseTimeoutMs(
+    "CHAT_SERVER_TIMEOUT_MS",
+    clientMs + SERVER_TIMEOUT_BUFFER_MS,
+  );
+
+  if (process.env.NODE_ENV === "development") {
+    console.log("[api/chat] → stream runAgent", {
+      userMessageLen: parsed.userMessage.length,
+      historyTurns: parsed.history.length,
+      serverTimeoutMs: serverMs,
+    });
+  }
+
+  const { signal, cleanup } = mergeRequestAndTimeout(request, serverMs);
+
+  const stream = createUIMessageStream({
+    originalMessages: messages,
+    execute: async ({ writer }) => {
+      const textId = generateId();
+      try {
+        const { text } = await runAgent({
+          userMessage: parsed.userMessage,
+          history: parsed.history,
+          signal,
+        });
+        if (process.env.NODE_ENV === "development") {
+          console.log("[api/chat] ← reply length", text.length);
+        }
+        writer.write({ type: "start" });
+        writer.write({ type: "start-step" });
+        writer.write({ type: "text-start", id: textId });
+        writer.write({ type: "text-delta", id: textId, delta: text });
+        writer.write({ type: "text-end", id: textId });
+        writer.write({ type: "finish-step" });
+        writer.write({ type: "finish", finishReason: "stop" });
+      } catch (e) {
+        if (isAbortError(e)) {
+          console.error("[api/chat] aborted or timed out", e);
+          writer.write({ type: "error", errorText: USER_FACING_TIMEOUT });
+        } else {
+          console.error("[api/chat]", e);
+          writer.write({ type: "error", errorText: USER_FACING_AGENT_ERROR });
+        }
+      } finally {
+        cleanup();
+      }
+    },
+    onError: (err) => {
+      console.error("[api/chat] stream onError", err);
+      return USER_FACING_AGENT_ERROR;
+    },
+  });
+
+  return createUIMessageStreamResponse({ stream });
 }

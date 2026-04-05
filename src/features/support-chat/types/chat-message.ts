@@ -1,7 +1,8 @@
-export type ChatRole = "user" | "assistant";
+import type { UIMessage } from "ai";
 
-export type ChatMessage = {
-  id: string;
-  role: ChatRole;
-  content: string;
-};
+export type { UIMessage };
+
+/** @deprecated Use `UIMessage` from `ai` */
+export type ChatMessage = UIMessage;
+
+export type ChatRole = "user" | "assistant";

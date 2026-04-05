@@ -62,7 +62,7 @@ Browser (features/support-chat)
 
 | コンポーネント | 責務 |
 |----------------|------|
-| `src/app/api/chat/route.ts` | **接合点**: リクエスト受付、エージェント実行の起動、**SSE 出力**（段階導入）。薄く保つ。 |
+| `src/app/api/chat/route.ts` | **接合点**: リクエスト受付、エージェント実行の起動、**SSE 出力**。薄く保つ。 |
 | `src/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループ。Vertex は **この層からのみ** `src/vertex-ai` を呼ぶ。 |
 | `src/agent/tools/` | `vertex_search` / `mistore_events` / `fetch_page` / `shinjuku_brand` の **JSON schema** とハンドラ。 |
 | `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
@@ -152,27 +152,13 @@ src/
 
 ---
 
-## マイルストーン（技術チェックリスト）
+## 意図的に扱わない範囲（概要）
 
-| ID | 内容 |
-|----|------|
-| M1 | `useChat` + `/api/chat` ダミー SSE |
-| M2 | OpenAI streaming（ツールなし） |
-| M3 | `vertex_search`：tool ループ + Discovery Engine 実呼び出し + 正規化（**検索のダミー分岐は採用しない**。`docs/scrum/.../story-m2-dummy-vertex-tool.md`） |
-| M4 | 直近 N ターンの履歴（`useChat` の `messages` → `run-agent` の `ResponseInput`、`CHAT_HISTORY_MAX_MESSAGES`） |
-| M5 | **E06-M5 実装済み**: `useChat` + UI メッセージ SSE、loading/timeout/汎用エラー、`instructions`（0件 vs 検索失敗の日本語方針）。旧チェックリストの **M6（UI・エラー・SSE）相当を含む**。 |
-| M6 | トークン単位 LLM ストリーム等の追加改善（未着手・任意） |
-
----
-
-## 初期スコープ外（短リスト）
-
-大規模なツール数・複雑なツールルーティングの本番運用、マルチエージェント、管理画面、監査 UI、複雑な citation パイプライン、human-in-the-loop、_evaluation 基盤、マルチテナント。詳細は overview。
+大規模なツール数・複雑なツールルーティングの本番運用、マルチエージェント、管理画面、監査 UI、複雑な citation パイプライン、human-in-the-loop、evaluation 基盤、マルチテナント。詳細は [`docs/project-overview.md`](./docs/project-overview.md)。
 
 ---
 
 ## 関連ドキュメント
 
 - [`docs/project-overview.md`](./docs/project-overview.md) — プロジェクト概要、意思決定の背景、スコープ、エージェントの振る舞い方針（**annotation は本文外の HTML コメント**）。
-- [`docs/scrum/README.md`](./docs/scrum/README.md) — **エピック / ストーリー / タスク**（実装順・垂直分割バックログ。マイルストーン表記は本ファイルの M* とは粒度が異なる場合あり）。
-- [`docs/architecture/directory-layout.md`](./docs/architecture/directory-layout.md) — **ディレクトリ方針**（feature / agent / vertex-ai の分離と接合点）。
+- [`docs/architecture/directory-layout.md`](./docs/architecture/directory-layout.md) — ディレクトリ方針（feature / agent / vertex-ai の分離と接合点）。

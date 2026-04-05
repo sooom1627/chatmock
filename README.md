@@ -6,7 +6,6 @@ OpenAI と Vertex AI Search を組み合わせたカスタマーサポート向�
 |--------------|------|
 | [`AGENTS.md`](./AGENTS.md) | **技術スタック、境界、ディレクトリ、不変条件**（実装・AI エージェント向け） |
 | [`docs/project-overview.md`](./docs/project-overview.md) | **プロジェクト概要・意思決定・振る舞い方針**（HTML コメント annotation 付き） |
-| [`docs/scrum/README.md`](./docs/scrum/README.md) | **エピック / ストーリー / タスク**（垂直分割バックログ） |
 | [`docs/architecture/directory-layout.md`](./docs/architecture/directory-layout.md) | **ディレクトリ構成**（feature / agent / Vertex AI の分離） |
 
 ## Getting Started
@@ -29,4 +28,3 @@ npm run dev
 
 - [Next.js Documentation](https://nextjs.org/docs)
 - このリポジトリ固有のエージェント設計: [`AGENTS.md`](./AGENTS.md)
-- 実装手順（スクラム式）: [`docs/scrum/README.md`](./docs/scrum/README.md)

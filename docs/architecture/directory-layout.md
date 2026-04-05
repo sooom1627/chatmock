@@ -13,8 +13,8 @@ Next.js App Router 向けに、Expo Router 由来の **feature / shared / servic
 1. **HTTP 境界** — `src/app/api/chat/route.ts`  
    リクエストの入出力（SSE 等）と、エージェント実行の呼び出しだけを担当する。**薄いオーケストレータ**。
 2. **ツール実行境界** — `src/agent/run-agent.ts`（または同層のヘルパー）  
-   モデルが `vertex_search` を要求したときは **`src/vertex-ai`** のみを呼ぶ。`mistore_events` は公式 JSON への HTTP、`web_search` は Custom Search と対象 URL の `fetch`。OpenAI と Vertex / 外部 HTTP のロジックを route 層で混ぜない。
-3. **UI と API** — `useChat`（`@ai-sdk/react` + `DefaultChatTransport`）がブラウザから **`POST /api/chat`**（UI メッセージ SSE）を呼ぶ。専用の `postChat` ラッパは **不要**（旧 `support-chat/api/post-chat` は E06-M5 で削除）。Vertex や OpenAI SDK を **フロントから import しない**方針は変わらない。
+   モデルが `vertex_search` を要求したときは **`src/vertex-ai`** のみを呼ぶ。`mistore_events` は公式 JSON への HTTP、`fetch_page` は許可ドメインの URL を `fetch`。`shinjuku_brand` は CSV を同一サーバ内で読む。OpenAI と Vertex / 外部 HTTP のロジックを route 層で混ぜない。
+3. **UI と API** — `useChat`（`@ai-sdk/react` + `DefaultChatTransport`）がブラウザから **`POST /api/chat`**（UI メッセージ SSE）を呼ぶ。専用の `postChat` ラッパは **不要**（旧 `support-chat/api/post-chat` は廃止済み）。Vertex や OpenAI SDK を **フロントから import しない**方針は変わらない。
 
 依存の向き:
 
@@ -33,7 +33,6 @@ chatmock/
 ├── docs/
 │   ├── architecture/
 │   │   └── directory-layout.md   # 本ファイル
-│   ├── scrum/
 │   └── project-overview.md
 ├── src/
 │   ├── app/                      # Next.js App Router（ルーティングのみ薄く）

@@ -24,7 +24,7 @@ const googleAuth = new GoogleAuth({
 
 /**
  * Discovery Engine API 用のアクセストークンを取得する。
- * 実装は scrum E04 を参照。
+ * 認証の前提は `AGENTS.md` の環境変数（`GOOGLE_APPLICATION_CREDENTIALS` 等）を参照。
  */
 export async function getAccessToken(): Promise<string> {
   const client = await googleAuth.getClient();

@@ -22,6 +22,11 @@ const TOOLS: ToolMeta[] = [
     label: "Fetch Page",
     description: "指定 URL のページ本文を取得して内容を確認",
   },
+  {
+    name: "shinjuku_brand",
+    label: "Shinjuku Brand",
+    description: "新宿店 店頭ブランドのフロア・売場・カテゴリ・電話を CSV から参照",
+  },
 ];
 
 type Props = {

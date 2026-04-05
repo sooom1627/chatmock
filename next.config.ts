@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  /* API ルートのファイルトレースに CSV を含める（readFileSync 参照は自動検出されないため） */
+  outputFileTracingIncludes: {
+    "/api/chat": ["./src/brand-data/shinjuku-brand.csv"],
+  },
 };
 
 export default nextConfig;

@@ -5,6 +5,7 @@ import type { FunctionTool } from "openai/resources/responses/responses";
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
 export const MISTORE_EVENTS_TOOL_NAME = "mistore_events" as const;
 export const FETCH_PAGE_TOOL_NAME = "fetch_page" as const;
+export const SHINJUKU_BRAND_TOOL_NAME = "shinjuku_brand" as const;
 
 /** OpenAI Responses API (`responses.create` の `tools`) 向けの定義。 */
 export const VERTEX_SEARCH_SCHEMA: FunctionTool = {
@@ -57,5 +58,25 @@ export const FETCH_PAGE_SCHEMA: FunctionTool = {
       },
     },
     required: ["url"],
+  },
+};
+
+export const SHINJUKU_BRAND_SCHEMA: FunctionTool = {
+  type: "function",
+  name: SHINJUKU_BRAND_TOOL_NAME,
+  strict: true,
+  description:
+    "伊勢丹新宿店の店頭取り扱いブランドについて、フロア・売場（オカイバ）・カテゴリ・直通電話（ある場合）・館・階に対応した公式フロアガイド URL（floorGuideUrl）と表記（floorGuideTitle）を参照する。ブランド名は CSV に近い表記（和文・英字・カタカナなど）で渡す。0件や候補が広すぎるときは表記を変えて再呼び出しする。",
+  parameters: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      query: {
+        type: "string",
+        description:
+          "照会するブランド名。ユーザーの言い回しをそのまま使わず、公式に近い短い名称（例: プラダ / PRADA）に寄せる",
+      },
+    },
+    required: ["query"],
   },
 };

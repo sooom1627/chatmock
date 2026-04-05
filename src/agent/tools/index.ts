@@ -9,13 +9,21 @@ import {
   MISTORE_EVENTS_SCHEMA,
   FETCH_PAGE_TOOL_NAME,
   FETCH_PAGE_SCHEMA,
+  SHINJUKU_BRAND_TOOL_NAME,
+  SHINJUKU_BRAND_SCHEMA,
 } from "./schemas";
 import { createRegistry } from "./registry";
 import { vertexSearchHandler } from "./vertex-search";
 import { mistoreEventsHandler } from "./mistore-events";
 import { fetchPageHandler } from "./fetch-page";
+import { shinjukuBrandHandler } from "./shinjuku-brand";
 
-export { VERTEX_SEARCH_TOOL_NAME, MISTORE_EVENTS_TOOL_NAME, FETCH_PAGE_TOOL_NAME } from "./schemas";
+export {
+  VERTEX_SEARCH_TOOL_NAME,
+  MISTORE_EVENTS_TOOL_NAME,
+  FETCH_PAGE_TOOL_NAME,
+  SHINJUKU_BRAND_TOOL_NAME,
+} from "./schemas";
 export type { ToolRegistry, ToolContext, ToolHandler } from "./registry";
 export { executeToolCall } from "./registry";
 
@@ -24,6 +32,7 @@ export const TOOL_SCHEMAS: FunctionTool[] = [
   VERTEX_SEARCH_SCHEMA,
   MISTORE_EVENTS_SCHEMA,
   FETCH_PAGE_SCHEMA,
+  SHINJUKU_BRAND_SCHEMA,
 ];
 
 /**
@@ -46,5 +55,6 @@ export function createDefaultRegistry() {
     [VERTEX_SEARCH_TOOL_NAME, vertexSearchHandler],
     [MISTORE_EVENTS_TOOL_NAME, mistoreEventsHandler],
     [FETCH_PAGE_TOOL_NAME, fetchPageHandler],
+    [SHINJUKU_BRAND_TOOL_NAME, shinjukuBrandHandler],
   ]);
 }

@@ -74,6 +74,8 @@ export async function searchSupportDocs(
     body: JSON.stringify({
       query: params.query,
       pageSize,
+      queryExpansionSpec: { condition: "AUTO" },
+      spellCorrectionSpec: { mode: "AUTO" },
     }),
   });
 

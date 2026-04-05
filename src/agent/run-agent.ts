@@ -16,6 +16,8 @@ const MAX_TOOL_ROUNDS = 8;
 
 const DEFAULT_CHAT_HISTORY_MAX_MESSAGES = 30;
 
+const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+
 const logVertexDev =
   process.env.NODE_ENV === "development"
     ? (label: string, data: unknown) => {
@@ -37,6 +39,18 @@ function parseMaxHistoryMessages(): number {
   const n = Number.parseInt(raw, 10);
   if (!Number.isFinite(n) || n < 1) {
     return DEFAULT_CHAT_HISTORY_MAX_MESSAGES;
+  }
+  return n;
+}
+
+function parseMaxOutputTokens(): number {
+  const raw = process.env.OPENAI_MAX_OUTPUT_TOKENS;
+  if (raw === undefined || raw === "") {
+    return DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1) {
+    return DEFAULT_MAX_OUTPUT_TOKENS;
   }
   return n;
 }
@@ -189,6 +203,7 @@ async function streamResponseRound(
     tools: typeof TOOLS;
     input: ResponseInput;
     previous_response_id?: string;
+    max_output_tokens?: number;
   },
   requestOpts: { signal?: AbortSignal } | undefined,
   onTextDelta?: (delta: string) => void,
@@ -200,6 +215,9 @@ async function streamResponseRound(
       tools: params.tools,
       input: params.input,
       temperature: 0.3,
+      ...(params.max_output_tokens != null
+        ? { max_output_tokens: params.max_output_tokens }
+        : {}),
       ...(params.previous_response_id != null
         ? { previous_response_id: params.previous_response_id }
         : {}),
@@ -256,6 +274,7 @@ export async function runAgent(input: {
   const client = new OpenAI({ apiKey });
 
   const modelInput = buildModelInput(input.userMessage, input.history);
+  const maxOutputTokens = parseMaxOutputTokens();
 
   const requestOpts = input.signal ? { signal: input.signal } : undefined;
 
@@ -266,6 +285,7 @@ export async function runAgent(input: {
       instructions: SYSTEM_INSTRUCTIONS,
       tools: TOOLS,
       input: modelInput,
+      max_output_tokens: maxOutputTokens,
     },
     requestOpts,
     input.onTextDelta,
@@ -292,6 +312,7 @@ export async function runAgent(input: {
         tools: TOOLS,
         input: toolOutputs,
         previous_response_id: response.id,
+        max_output_tokens: maxOutputTokens,
       },
       requestOpts,
       input.onTextDelta,

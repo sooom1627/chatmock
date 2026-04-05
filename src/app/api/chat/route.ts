@@ -55,14 +55,20 @@ function isAbortError(e: unknown): boolean {
   ) || (e instanceof Error && e.name === "AbortError");
 }
 
+function logChatBadRequest(requestId: string, reason: string): void {
+  console.warn("[api/chat] bad request", { requestId, reason });
+}
+
 /**
  * チャット API。`useChat` 向け UI メッセージ SSE。`runAgent` は接合点。
  */
 export async function POST(request: Request) {
+  const requestId = generateId();
   let body: unknown;
   try {
     body = await request.json();
   } catch {
+    logChatBadRequest(requestId, "invalid_json");
     return new Response(JSON.stringify({ error: "Invalid JSON" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -71,6 +77,7 @@ export async function POST(request: Request) {
 
   const rawMessages = (body as { messages?: unknown }).messages;
   if (!Array.isArray(rawMessages)) {
+    logChatBadRequest(requestId, "messages_required");
     return new Response(JSON.stringify({ error: "messages is required" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -80,6 +87,7 @@ export async function POST(request: Request) {
   const messages: UIMessage[] = [];
   for (const m of rawMessages) {
     if (!isUIMessageLike(m)) {
+      logChatBadRequest(requestId, "invalid_message_shape");
       return new Response(JSON.stringify({ error: "invalid message shape" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
@@ -90,6 +98,7 @@ export async function POST(request: Request) {
 
   const parsed = uiMessagesToAgentInput(messages);
   if (!parsed) {
+    logChatBadRequest(requestId, "no_valid_user_message");
     return new Response(
       JSON.stringify({ error: "no valid user message in history" }),
       {

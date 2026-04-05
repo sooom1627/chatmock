@@ -24,10 +24,15 @@ function friendlyChatError(err: Error | undefined): string | null {
   if (!err) {
     return null;
   }
+  const isDev = process.env.NODE_ENV === "development";
   if (err.name === "AbortError") {
-    return "一定時間内に応答が完了しませんでした。時間をおいて再度お試しください。";
+    const base =
+      "一定時間内に応答が完了しませんでした。時間をおいて再度お試しください。";
+    return isDev ? `${base} (${err.message})` : base;
   }
-  return "応答を取得できませんでした。しばらくしてからもう一度お試しください。";
+  const base =
+    "応答を取得できませんでした。しばらくしてからもう一度お試しください。";
+  return isDev ? `${base} — ${err.message}` : base;
 }
 
 function textFromMessage(message: UIMessage | undefined): string {
@@ -70,6 +75,12 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
   });
 
   const { messages, sendMessage, status, error, clearError } = useChat({
+    onError:
+      process.env.NODE_ENV === "development"
+        ? (e) => {
+            console.error("[support-chat] useChat error", e);
+          }
+        : undefined,
     transport: new DefaultChatTransport({
       api: "/api/chat",
       fetch: async (url, init) => {

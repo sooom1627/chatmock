@@ -32,11 +32,15 @@ type Props = {
 export function ToolSelector({ enabledTools, onToggle }: Props) {
   return (
     <aside className="flex h-full flex-col overflow-y-auto border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50">
-      <div className="shrink-0 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-400 dark:bg-sky-500"
+          aria-hidden
+        />
+        <h2 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           Tools
         </h2>
-      </div>
+      </header>
       <ul className="flex flex-col gap-1 p-3">
         {TOOLS.map((tool) => {
           const enabled = enabledTools.includes(tool.name);

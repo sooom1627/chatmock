@@ -21,6 +21,8 @@ npm run dev
 
 ブラウザで [http://localhost:3000](http://localhost:3000) を開きます。
 
+本番の障害調査では、サーバー stderr の `console.error`（`[api/chat]`）を主に見てください。リクエスト形式エラーは `console.warn`（`[api/chat] bad request`）に `requestId` が付きます。
+
 `POST /api/chat` は JSON で `{ "message": string, "history"?: { "role": "user" | "assistant", "content": string }[] }` を送り、応答は `{ "reply": string }` です。
 
 ## Learn More

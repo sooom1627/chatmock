@@ -288,11 +288,15 @@ export function TraceLog({ messages }: Props) {
 
   return (
     <aside className="flex h-full flex-col overflow-hidden border-l border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50">
-      <div className="shrink-0 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-400 dark:bg-sky-500"
+          aria-hidden
+        />
+        <h2 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           Trace Log
         </h2>
-      </div>
+      </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {events.length === 0 ? (

@@ -121,20 +121,33 @@ export async function POST(request: Request) {
     originalMessages: messages,
     execute: async ({ writer }) => {
       const textId = generateId();
+      let textStarted = false;
       try {
+        writer.write({ type: "start" });
+        writer.write({ type: "start-step" });
         const { text } = await runAgent({
           userMessage: parsed.userMessage,
           history: parsed.history,
           signal,
+          onTextDelta: (delta) => {
+            if (!textStarted) {
+              writer.write({ type: "text-start", id: textId });
+              textStarted = true;
+            }
+            writer.write({ type: "text-delta", id: textId, delta });
+          },
         });
         if (process.env.NODE_ENV === "development") {
           console.log("[api/chat] ← reply length", text.length);
         }
-        writer.write({ type: "start" });
-        writer.write({ type: "start-step" });
-        writer.write({ type: "text-start", id: textId });
-        writer.write({ type: "text-delta", id: textId, delta: text });
-        writer.write({ type: "text-end", id: textId });
+        if (!textStarted && text) {
+          writer.write({ type: "text-start", id: textId });
+          writer.write({ type: "text-delta", id: textId, delta: text });
+          textStarted = true;
+        }
+        if (textStarted) {
+          writer.write({ type: "text-end", id: textId });
+        }
         writer.write({ type: "finish-step" });
         writer.write({ type: "finish", finishReason: "stop" });
       } catch (e) {

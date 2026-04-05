@@ -181,6 +181,38 @@ async function runVertexSearchOutput(
   }
 }
 
+async function streamResponseRound(
+  client: OpenAI,
+  params: {
+    model: string;
+    instructions: string;
+    tools: typeof TOOLS;
+    input: ResponseInput;
+    previous_response_id?: string;
+  },
+  requestOpts: { signal?: AbortSignal } | undefined,
+  onTextDelta?: (delta: string) => void,
+): Promise<Response> {
+  const rs = client.responses.stream(
+    {
+      model: params.model,
+      instructions: params.instructions,
+      tools: params.tools,
+      input: params.input,
+      ...(params.previous_response_id != null
+        ? { previous_response_id: params.previous_response_id }
+        : {}),
+    },
+    requestOpts,
+  );
+  if (onTextDelta != null) {
+    rs.on("response.output_text.delta", (ev) => {
+      onTextDelta(ev.delta);
+    });
+  }
+  return (await rs.finalResponse()) as unknown as Response;
+}
+
 async function toolOutputForCall(
   call: ResponseFunctionToolCall,
 ): Promise<ResponseInput[number]> {
@@ -201,11 +233,13 @@ async function toolOutputForCall(
 
 /**
  * OpenAI Responses API + `vertex_search` の tool ループ。最終テキストを返す。
+ * `onTextDelta` は OpenAI ストリームのイベントリスナー内で直接呼ばれ、トークン受信と同時に SSE へ送出される。
  */
 export async function runAgent(input: {
   userMessage: string;
   history?: { role: string; content: string }[];
   signal?: AbortSignal;
+  onTextDelta?: (delta: string) => void;
 }): Promise<{
   text: string;
 }> {
@@ -224,7 +258,8 @@ export async function runAgent(input: {
 
   const requestOpts = input.signal ? { signal: input.signal } : undefined;
 
-  let response = await client.responses.create(
+  let response = await streamResponseRound(
+    client,
     {
       model,
       instructions: SYSTEM_INSTRUCTIONS,
@@ -232,6 +267,7 @@ export async function runAgent(input: {
       input: modelInput,
     },
     requestOpts,
+    input.onTextDelta,
   );
 
   let rounds = 0;
@@ -247,15 +283,17 @@ export async function runAgent(input: {
       calls.map((c) => toolOutputForCall(c)),
     );
 
-    response = await client.responses.create(
+    response = await streamResponseRound(
+      client,
       {
         model,
-        previous_response_id: response.id,
         instructions: SYSTEM_INSTRUCTIONS,
         tools: TOOLS,
         input: toolOutputs,
+        previous_response_id: response.id,
       },
       requestOpts,
+      input.onTextDelta,
     );
     rounds += 1;
   }

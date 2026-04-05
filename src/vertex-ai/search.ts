@@ -28,6 +28,36 @@ const MAX_SNIPPET_CHARS = 600;
 const API_ROOT = "https://discoveryengine.googleapis.com/v1";
 
 /**
+ * タイトルに含まれる他店舗固有キーワード。
+ * cp.mistore.jp のような共通ドメインのページは URL で判別できないため、タイトルで除外する。
+ */
+const OTHER_STORE_KEYWORDS = [
+  "日本橋三越",
+  "銀座三越",
+  "札幌三越",
+  "仙台三越",
+  "名古屋三越",
+  "広島三越",
+  "福岡三越",
+  "高松三越",
+  "松山三越",
+  "岩田屋三越",
+  "浦和伊勢丹",
+  "立川伊勢丹",
+  "京都伊勢丹",
+  "丸井今井",
+];
+
+/**
+ * 検索ヒットが伊勢丹新宿店に関連するかを判定する。
+ * - タイトルに他店舗キーワードが含まれる場合 → 除外（false）
+ * - それ以外（新宿店固有、またはグループ共通ページ）→ 通過（true）
+ */
+function isShinjukuRelevant(hit: NormalizedSearchHit): boolean {
+  return !OTHER_STORE_KEYWORDS.some((kw) => hit.title.includes(kw));
+}
+
+/**
  * Vertex AI Search（Discovery Engine）を REST で呼び、正規化された結果を返す。
  *
  * - 認証は {@link getAccessToken}（AGENTS.md の Vertex 層と整合）。
@@ -55,7 +85,8 @@ export async function searchSupportDocs(
   }
 
   const effectiveTopK = clampTopK(params.topK);
-  const pageSize = effectiveTopK;
+  // フィルタで結果が減ることを補うため、Discovery Engine からは多めに取得する
+  const pageSize = Math.min(effectiveTopK * 2, MAX_PAGE_SIZE);
 
   const servingConfig =
     `projects/${project}/locations/${location}/collections/${DEFAULT_COLLECTION}` +
@@ -102,7 +133,9 @@ export async function searchSupportDocs(
     if (hit) hits.push(hit);
   }
 
-  return hits.slice(0, effectiveTopK);
+  // 他店舗の結果を除外してから topK に切り詰める
+  const filtered = hits.filter(isShinjukuRelevant);
+  return filtered.slice(0, effectiveTopK);
 }
 
 function clampTopK(topK: number | undefined): number {

@@ -25,6 +25,14 @@ export const DEFAULT_LOOP_CONFIG: LoopConfig = {
   exceededMessage: "処理が長くなりすぎたため、回答を完了できませんでした。",
 };
 
+/** チャット下部「参照」に出すリンクの最大件数（複数回検索で蓄積してもこれ以上は送らない） */
+const MAX_REFERENCE_SOURCES = 5;
+
+function capReferenceSources(sources: AgentResult["sources"]): AgentResult["sources"] {
+  if (sources.length <= MAX_REFERENCE_SOURCES) return sources;
+  return sources.slice(0, MAX_REFERENCE_SOURCES);
+}
+
 function isFunctionToolCall(
   item: ResponseOutputItem,
 ): item is ResponseFunctionToolCall {
@@ -140,7 +148,7 @@ export async function executeLoop(params: {
     if (calls.length === 0) {
       const text = response.output_text ?? "";
       onTrace?.({ type: "loop_end", rounds, textLength: text.length });
-      return { text, sources: toolContext.collectedSources };
+      return { text, sources: capReferenceSources(toolContext.collectedSources) };
     }
 
     const toolOutputs: ResponseInput = await Promise.all(
@@ -194,5 +202,5 @@ export async function executeLoop(params: {
   const text =
     response.output_text?.trim() || loopConfig.exceededMessage;
   onTrace?.({ type: "loop_end", rounds, textLength: text.length });
-  return { text, sources: toolContext.collectedSources };
+  return { text, sources: capReferenceSources(toolContext.collectedSources) };
 }

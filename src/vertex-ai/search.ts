@@ -13,8 +13,8 @@ const DEFAULT_SERVING_CONFIG_ID = "default_search";
 
 const DEFAULT_COLLECTION = "default_collection";
 
-/** リクエスト未指定時の取得件数 */
-const DEFAULT_TOP_K = 10;
+/** リクエスト未指定時の取得件数（LLM 投入・参照リンク表示の上限の基準。多すぎるとノイズになる） */
+const DEFAULT_TOP_K = 5;
 
 /**
  * 基本インデックス（Web サイト）向け API の pageSize 上限付近。それ以上は coerced されるためここで抑える。

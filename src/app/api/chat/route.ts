@@ -115,14 +115,6 @@ export async function POST(request: Request) {
     clientMs + SERVER_TIMEOUT_BUFFER_MS,
   );
 
-  if (process.env.NODE_ENV === "development") {
-    console.log("[api/chat] → stream runAgent", {
-      userMessageLen: parsed.userMessage.length,
-      historyTurns: parsed.history.length,
-      serverTimeoutMs: serverMs,
-    });
-  }
-
   const { signal, cleanup } = mergeRequestAndTimeout(request, serverMs);
 
   const stream = createUIMessageStream({
@@ -167,11 +159,6 @@ export async function POST(request: Request) {
             writer.write({ type: "text-delta", id: textId, delta });
           },
         });
-        if (process.env.NODE_ENV === "development") {
-          console.log("[api/chat] ← reply length", text.length, {
-            sourceCount: sources.length,
-          });
-        }
         if (!textStarted && text) {
           writer.write({ type: "text-start", id: textId });
           writer.write({ type: "text-delta", id: textId, delta: text });

@@ -87,9 +87,6 @@ export const vertexSearchHandler: ToolHandler = async (call, context) => {
       context.collectedSources,
       hitsForReferenceStrip(hits),
     );
-    if (process.env.NODE_ENV === "development") {
-      console.log("[tools/vertex-search] hits", { query, hitCount: hits.length, hits });
-    }
     return {
       type: "function_call_output",
       call_id: call.call_id,

@@ -193,12 +193,6 @@ export const mistoreEventsHandler: ToolHandler = async (call, context) => {
     const events = await fetchAndNormalizeCurrentEvents();
     // 開催中イベントをすべて参照欄に載せると無関係 URL が並ぶため、collectedSources にはマージしない。
     // ツール出力の events はモデルが回答に利用する。公式 URL が必要なら vertex_search で補う。
-    if (process.env.NODE_ENV === "development") {
-      console.log("[tools/mistore-events]", {
-        eventCount: events.length,
-        events,
-      });
-    }
     return {
       type: "function_call_output",
       call_id: call.call_id,

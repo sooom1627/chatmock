@@ -204,14 +204,6 @@ export const fetchPageHandler: ToolHandler = async (call, context) => {
       context.collectedSources.push(hit);
     }
 
-    if (process.env.NODE_ENV === "development") {
-      console.log("[tools/fetch-page] fetched", {
-        url,
-        title,
-        contentLength: text.length,
-      });
-    }
-
     return {
       type: "function_call_output",
       call_id: call.call_id,

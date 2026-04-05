@@ -10,19 +10,20 @@
 
 ## 受け入れ基準
 
-- [ ] `route.ts` は入力パース、ステータスコード、`run-agent` 呼び出し、レスポンス返却に主眼を置く（ビジネスロジックは `lib`）。
-- [ ] `run-agent.ts` が **1 往復またはループ**で tool を処理し、モデル出力とツール結果を **Responses API の流儀**に沿って関連付ける。
-- [ ] tool 名 `vertex_search` が `src/vertex-ai/search.ts` にディスパッチされる。
+- [x] `route.ts` は入力パース、ステータスコード、`run-agent` 呼び出し、レスポンス返却に主眼を置く（ビジネスロジックは `src/agent`）。
+- [x] `run-agent.ts` が **1 往復またはループ**で tool を処理し、モデル出力とツール結果を **Responses API の流儀**に沿って関連付ける。
+- [x] tool 名 `vertex_search` が `src/vertex-ai/search.ts` の `searchSupportDocs` にディスパッチされる。
 
 ## タスク
 
-- [ ] リクエストボディからユーザーメッセージ文字列を取得（スキーマは E02 と合意）。
-- [ ] `SYSTEM_INSTRUCTIONS`（E03）と `TOOLS`（E03）を Responses API に渡す。
-- [ ] モデルが `vertex_search` を返したら `search(query, top_k)` を実行。
-- [ ] ツール出力を **再投入**し、最終アシスタントメッセージを確定。
-- [ ] HTTP 応答でクライアントが表示できる形にシリアライズ（JSON で `text` 等）。
+- [x] リクエストボディからユーザーメッセージ文字列を取得（スキーマは E02 と合意）。
+- [x] `SYSTEM_INSTRUCTIONS`（E03）と `TOOLS`（E03）を Responses API に渡す。
+- [x] モデルが `vertex_search` を返したら `searchSupportDocs({ query, topK? })` を実行（取得件数の既定は Vertex 層。ツールは `strict: true` のため `parameters` は `query` のみ）。
+- [x] ツール出力を **再投入**し、最終アシスタントメッセージを確定。
+- [x] HTTP 応答でクライアントが表示できる形にシリアライズ（JSON の `reply`、E02 `post-chat` と整合）。
 
 ## 技術メモ
 
 - Function calling は **モデル出力とツール結果の往復**が概念の中心。Responses API の案内に従う。
 - エラー時の振る舞いは E06-M5 と `AGENTS.md` の表に合わせる。
+- OpenAI の function `strict: true` では `properties` の全キーを `required` に含める必要があるため、任意の `top_k` はツールスキーマから外し、サーバ側既定を使う。

@@ -10,9 +10,9 @@
 
 ## ストーリー
 
-| ID | ファイル | 概要 |
-|----|----------|------|
-| E05-S01 | [`story-01-responses-api-loop.md`](./story-01-responses-api-loop.md) | Route + `run-agent` |
+| ID | ファイル | 概要 | 状態 |
+|----|----------|------|------|
+| E05-S01 | [`story-01-responses-api-loop.md`](./story-01-responses-api-loop.md) | Route + `run-agent` | 完了 |
 
 ## スコープ外
 

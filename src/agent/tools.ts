@@ -17,7 +17,6 @@ export const TOOLS: FunctionTool[] = [
       additionalProperties: false,
       properties: {
         query: { type: "string", description: "Search query" },
-        top_k: { type: "integer", minimum: 1, maximum: 10 },
       },
       required: ["query"],
     },

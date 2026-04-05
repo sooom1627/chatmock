@@ -25,7 +25,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | 社内ドキュメント検索 | **Vertex AI Search** | 実行は **`src/vertex-ai/search.ts`** が Discovery Engine **v1 REST**（`:search`）で実施。型・proto 参照に `@google-cloud/discoveryengine` を利用可。Next.js サーバ内のみ。別ホスト化しない。 |
 | ページ取得（ツール） | **fetch_page** | `fetch_page` ツール（`src/agent/tools/fetch-page.ts`）。指定 URL のページ本文を取得して返す。許可ドメインのみ。外部検索 API 不要。 |
 | 店頭ブランド（ツール） | **shinjuku_brand** | `shinjuku_brand` ツール（`src/agent/tools/shinjuku-brand.ts` → `@/features/shinjuku-brand/server`）。データは `src/features/shinjuku-brand/data/shinjuku-brand.csv`。 |
-| 催事・イベント（ツール） | **mistore_events** | `mistore_events`（`src/agent/tools/mistore-events.ts` → `@/features/mistore-events/server`）。公式 `events.json` を取得し正規化。**`query` は strict 都合で必須**；**空文字列で全件**、非空でサーバ側部分一致絞り込み。 |
+| 催事・イベント（ツール） | **mistore_events** | `mistore_events`（`src/agent/tools/mistore-events.ts` → `@/features/mistore-events/server`）。公式 `events.json` を取得し正規化。**`queries`（文字列配列）は必須**；**`[]` で全件**、要素があれば **OR** でタイトル・フロア・説明に部分一致。 |
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
 ※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
@@ -114,9 +114,9 @@ src/
 ## ツール契約
 
 - **`vertex_search`**: 実装でリネームする場合は `src/agent/tools/` と instructions を一括更新。
-- **`mistore_events`**: 伊勢丹新宿店公式 `events.json` を `@/features/mistore-events/server` で取得し、開催中イベントを正規化して返す。**`query` は必須**（OpenAI strict スキーマ）；**空文字列**で全件、非空でタイトル・フロア・説明に対する緩い部分一致絞り込み。リネーム時も同上。
+- **`mistore_events`**: 伊勢丹新宿店公式 `events.json` を `@/features/mistore-events/server` で取得し、開催中イベントを正規化して返す。**`queries`（文字列配列）は必須**（OpenAI strict スキーマ）；**`[]` で全件**、1 要素以上で **OR** 部分一致（和・英など別表記はモデルが複数要素で渡す）。リネーム時も同上。
 - **`fetch_page`**: 指定 URL のページ本文を取得して返す。許可ドメイン（`isetan.mistore.jp` 等）のみ。リネーム時も `src/agent/tools/`・instructions を一括更新。
-- **`shinjuku_brand`**: 新宿店店頭ブランド CSV を検索し、フロア・売場・カテゴリ・電話等の正規化配列を返す。リネーム時も同上。
+- **`shinjuku_brand`**: 新宿店店頭ブランド CSV を検索し、フロア・売場・カテゴリ・電話等の正規化配列を返す。**`queries`（文字列配列・OR）** で渡す。リネーム時も同上。
 - **実行場所**: サーバのみ。クライアントから Vertex・mistore・CSV を直接呼ばない。
 - **入力/出力**: Vertex 結果は `src/vertex-ai/types.ts` の `NormalizedSearchHit` に準拠。イベントはツール内で正規化し、モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。`fetch_page` の参照用メタデータは `NormalizedSearchHit` 形で `collectedSources` にマージする。`shinjuku_brand` は **1 件以上ヒットしたとき**、CSV `floor` に応じた **館・階ごとの公式フロアガイド URL** を各 `location` の `floorGuideUrl` / `floorGuideTitle` で返し、**URL 単位で重複を除いて** `collectedSources` にマージする（`30` 台などマップ不能コードは総合フロア一覧 URL にフォールバック。実装は `floorGuideUrlForFloorCode`）。
 

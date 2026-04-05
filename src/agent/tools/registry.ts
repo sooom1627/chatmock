@@ -6,10 +6,12 @@ import type {
 } from "openai/resources/responses/responses";
 
 import type { NormalizedSearchHit } from "@/vertex-ai/types";
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
 
 /** ツール実行時に共有されるコンテキスト。 */
 export type ToolContext = {
   collectedSources: NormalizedSearchHit[];
+  searchVariance: SearchVarianceFlags;
 };
 
 /** ツールハンドラの共通シグネチャ。 */

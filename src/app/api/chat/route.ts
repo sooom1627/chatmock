@@ -6,6 +6,7 @@ import {
 import type { UIMessage } from "ai";
 
 import { runAgent } from "@/agent";
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
 import type { TraceEvent } from "@/shared/types/trace";
 
 import { isUIMessageLike, uiMessagesToAgentInput } from "./parse-ui-messages";
@@ -57,6 +58,24 @@ function isAbortError(e: unknown): boolean {
 
 function logChatBadRequest(requestId: string, reason: string): void {
   console.warn("[api/chat] bad request", { requestId, reason });
+}
+
+function parseSearchVarianceFromBody(
+  body: unknown,
+): Partial<SearchVarianceFlags> | undefined {
+  const raw = (body as { searchVariance?: unknown }).searchVariance;
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
+    return undefined;
+  }
+  const o = raw as Record<string, unknown>;
+  const out: Partial<SearchVarianceFlags> = {};
+  if (typeof o.mistoreEvents === "boolean") {
+    out.mistoreEvents = o.mistoreEvents;
+  }
+  if (typeof o.shinjukuBrand === "boolean") {
+    out.shinjukuBrand = o.shinjukuBrand;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -115,6 +134,8 @@ export async function POST(request: Request) {
       ? (rawEnabledTools as string[])
       : undefined;
 
+  const searchVariance = parseSearchVarianceFromBody(body);
+
   const clientMs = parseTimeoutMs(
     "CHAT_CLIENT_TIMEOUT_MS",
     DEFAULT_CLIENT_TIMEOUT_MS,
@@ -159,6 +180,7 @@ export async function POST(request: Request) {
           history: parsed.history,
           signal,
           enabledTools,
+          ...(searchVariance != null ? { searchVariance } : {}),
           onTrace,
           onTextDelta: (delta) => {
             if (!textStarted) {

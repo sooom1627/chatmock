@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from "react";
 
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
+
 import { useAutoScroll } from "../hooks/use-auto-scroll";
 import { ChatInput } from "./ChatInput";
 import { MessageList } from "./MessageList";
@@ -57,12 +59,15 @@ function textFromMessage(message: UIMessage | undefined): string {
 
 type Props = {
   enabledTools?: string[];
+  /** 未指定時は API 側で催事・ブランドとも検索揺れ ON */
+  searchVariance?: SearchVarianceFlags;
   onMessagesChange?: (messages: UIMessage[]) => void;
   traceSlot?: (messages: UIMessage[]) => ReactNode;
 };
 
 export function ChatWindow({
   enabledTools,
+  searchVariance,
   onMessagesChange,
   traceSlot,
 }: Props) {
@@ -80,6 +85,11 @@ export function ChatWindow({
   useEffect(() => {
     enabledToolsRef.current = enabledTools;
   }, [enabledTools]);
+
+  const searchVarianceRef = useRef(searchVariance);
+  useEffect(() => {
+    searchVarianceRef.current = searchVariance;
+  }, [searchVariance]);
 
   const clientTimeoutMsRef = useRef(clientTimeoutMs);
   useEffect(() => {
@@ -112,6 +122,9 @@ export function ChatWindow({
             ...bodyObj,
             ...(enabledToolsRef.current != null
               ? { enabledTools: enabledToolsRef.current }
+              : {}),
+            ...(searchVarianceRef.current != null
+              ? { searchVariance: searchVarianceRef.current }
               : {}),
           });
           return fetch(url, { ...init, signal, body: patchedBody });

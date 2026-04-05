@@ -33,18 +33,21 @@ export const MISTORE_EVENTS_SCHEMA: FunctionTool = {
   name: MISTORE_EVENTS_TOOL_NAME,
   strict: true,
   description:
-    "伊勢丹新宿店で現在開催中のイベント・催事の一覧を取得する。開催フロア・期間・タイトルを含む。イベントの有無・フロア・日程を答える場合は必ずこのツールを使う。絞り込みは query にキーワードを渡す（表記揺れはサーバ側で緩く正規化して部分一致）。開催中の全件が欲しいときは query に空文字列 \"\" を渡す（strict スキーマの都合で省略不可）。",
+    "伊勢丹新宿店で現在開催中のイベント・催事の一覧を取得する。開催フロア・期間・タイトルを含む。イベントの有無・フロア・日程を答える場合は必ずこのツールを使う。絞り込みは queries にキーワードを並べる。複数要素は OR（いずれかに部分一致すればヒット）。表記揺れや英日併記はモデル側で別表記を複数要素として渡すこと（例: [\"アートサファリ\", \"Art Safari\"]）。開催中のすべてが欲しいときは queries に空配列 [] を渡す。",
   parameters: {
     type: "object",
     additionalProperties: false,
     properties: {
-      query: {
-        type: "string",
+      queries: {
+        type: "array",
         description:
-          "タイトル・フロア・説明に対するざっくりしたキーワード（日本語）。開催中の一覧をすべて返させるときは空文字列 \"\"",
+          "絞り込み語句（短いキーワード）。複数は OR。和名・英字・カタカナなど催事名に想定される表記を併記する。全件は []",
+        items: { type: "string" },
+        minItems: 0,
+        maxItems: 16,
       },
     },
-    required: ["query"],
+    required: ["queries"],
   },
 };
 
@@ -72,17 +75,20 @@ export const SHINJUKU_BRAND_SCHEMA: FunctionTool = {
   name: SHINJUKU_BRAND_TOOL_NAME,
   strict: true,
   description:
-    "伊勢丹新宿店の店頭取り扱いブランドについて、フロア・売場（オカイバ）・カテゴリ・直通電話（ある場合）・館・階に対応した公式フロアガイド URL（floorGuideUrl）と表記（floorGuideTitle）を参照する。ブランド名は CSV に近い表記（和文・英字・カタカナなど）で渡す。0件や候補が広すぎるときは表記を変えて再呼び出しする。",
+    "伊勢丹新宿店の店頭取り扱いブランドについて、フロア・売場（オカイバ）・カテゴリ・直通電話（ある場合）・館・階に対応した公式フロアガイド URL（floorGuideUrl）と表記（floorGuideTitle）を参照する。queries に和名・英字・カタカナなど想定表記を複数要素で渡すと OR でヒットしやすい（例: [\"グッチ\", \"GUCCI\"]）。0件や候補が広すぎるときは表記を変えて再呼び出しする。",
   parameters: {
     type: "object",
     additionalProperties: false,
     properties: {
-      query: {
-        type: "string",
+      queries: {
+        type: "array",
         description:
-          "照会するブランド名。ユーザーの言い回しをそのまま使わず、公式に近い短い名称（例: プラダ / PRADA）に寄せる",
+          "照会するブランド名の候補（短い語）。複数は OR。ユーザーの言い回しをそのままにせず公式に近い名称を並べる（例: [\"プラダ\", \"PRADA\"]）",
+        items: { type: "string" },
+        minItems: 1,
+        maxItems: 16,
       },
     },
-    required: ["query"],
+    required: ["queries"],
   },
 };

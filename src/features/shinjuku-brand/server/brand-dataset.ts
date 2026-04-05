@@ -5,6 +5,11 @@ import { join } from "path";
 
 import type { ShinjukuBrandLocation } from "../types";
 
+import {
+  normalizeForQueryMatch,
+  normalizedQueryVariants,
+} from "@/shared/text/query-match";
+
 import { floorGuideTitleJa, floorGuideUrlForFloorCode } from "./floor-guide";
 
 const MAX_LOCATIONS_PER_QUERY = 50;
@@ -52,8 +57,6 @@ type PreparedBrandRow = {
 
 type BrandDataset = {
   prepared: PreparedBrandRow[];
-  /** 正規化キー（和名・英名・カナのいずれかと完全一致）→ prepared インデックス */
-  brandKeyIndex: Map<string, number[]>;
 };
 
 let datasetCache: BrandDataset | null = null;
@@ -151,42 +154,19 @@ function parseAllCsvRows(): BrandCsvRow[] {
   return rows;
 }
 
-function normalizeForMatch(s: string): string {
-  return s.trim().normalize("NFKC").toLowerCase();
-}
-
 /**
- * `status===true` の行だけを前処理し、ブランドキー索引を付与する（照会はこのインデックス＋バルク部分一致）。
+ * `status===true` の行だけを前処理する（照会は normBlob への部分一致）。
  */
 function buildBrandDataset(allRows: BrandCsvRow[]): BrandDataset {
   const prepared: PreparedBrandRow[] = [];
   for (const row of allRows) {
     if (row.status.toLowerCase() !== "true") continue;
-    const normBlob = normalizeForMatch(
+    const normBlob = normalizeForQueryMatch(
       `${row.brandName} ${row.brandNameEn} ${row.brandNameKana} ${row.brandNameMeta}`,
     );
     prepared.push({ row, normBlob });
   }
-  const brandKeyIndex = new Map<string, number[]>();
-  for (let i = 0; i < prepared.length; i += 1) {
-    const { row } = prepared[i]!;
-    const keySet = new Set<string>();
-    const nm = normalizeForMatch(row.brandName);
-    const en = normalizeForMatch(row.brandNameEn);
-    const kn = normalizeForMatch(row.brandNameKana);
-    if (nm) keySet.add(nm);
-    if (en) keySet.add(en);
-    if (kn) keySet.add(kn);
-    for (const k of keySet) {
-      let arr = brandKeyIndex.get(k);
-      if (!arr) {
-        arr = [];
-        brandKeyIndex.set(k, arr);
-      }
-      arr.push(i);
-    }
-  }
-  return { prepared, brandKeyIndex };
+  return { prepared };
 }
 
 function getBrandDataset(): BrandDataset {
@@ -239,51 +219,59 @@ function toLocation(row: BrandCsvRow): ShinjukuBrandLocation {
 }
 
 /**
- * インデックス照会: ブランドキー完全一致があればその行集合のみ走査、なければ normBlob 部分一致で全走査。
+ * normBlob（和名・英名・カナ・meta 連結）に対し、正規化クエリのいずれかが部分一致すればヒット。
+ * ひらがな入力はカタカナ案でも照合する。複数語句は OR（いずれかの語から生じたバリアントで一致）。
+ * `queryVariance: false` のときは NFKC 等 1 系統の正規化のみ（ひらがな↔カタカナの追加候補なし）。
  */
-export function searchShinjukuBrands(query: string): {
+export function searchShinjukuBrands(
+  queryOrQueries: string | readonly string[],
+  options?: { queryVariance?: boolean },
+): {
   locations: ShinjukuBrandLocation[];
   truncated: boolean;
 } {
-  const { prepared, brandKeyIndex } = getBrandDataset();
-  const queryNorm = normalizeForMatch(query);
-  if (!queryNorm) {
+  const queryVariance = options?.queryVariance !== false;
+  const { prepared } = getBrandDataset();
+  const parts =
+    typeof queryOrQueries === "string"
+      ? [queryOrQueries]
+      : Array.from(queryOrQueries);
+  const queries = parts.map((s) => s.trim()).filter(Boolean);
+  const variantSet = new Set<string>();
+  for (const q of queries) {
+    if (queryVariance) {
+      for (const v of normalizedQueryVariants(q)) {
+        if (v) variantSet.add(v);
+      }
+    } else {
+      const v = normalizeForQueryMatch(q);
+      if (v) variantSet.add(v);
+    }
+  }
+  const variants = [...variantSet];
+  if (variants.length === 0) {
     return { locations: [], truncated: false };
   }
   const today = yyyymmddTokyoToday();
-  const keyHits = brandKeyIndex.get(queryNorm);
   const matched: ShinjukuBrandLocation[] = [];
   let truncated = false;
 
-  const visitIndex = (i: number) => {
-    const pr = prepared[i]!;
-    if (!isActiveForToday(pr.row.startDate, pr.row.endDate, today)) {
-      return;
-    }
-    matched.push(toLocation(pr.row));
-    if (matched.length >= MAX_LOCATIONS_PER_QUERY) {
-      truncated = true;
-    }
-  };
-
-  if (keyHits && keyHits.length > 0) {
-    for (const i of keyHits) {
-      visitIndex(i);
-      if (truncated) break;
-    }
-    return { locations: matched, truncated };
-  }
+  const normBlobMatches = (normBlob: string) =>
+    variants.some((v) => v.length > 0 && normBlob.includes(v));
 
   for (let i = 0; i < prepared.length; i += 1) {
     const pr = prepared[i]!;
     if (!isActiveForToday(pr.row.startDate, pr.row.endDate, today)) {
       continue;
     }
-    if (!pr.normBlob.includes(queryNorm)) {
+    if (!normBlobMatches(pr.normBlob)) {
       continue;
     }
-    visitIndex(i);
-    if (truncated) break;
+    matched.push(toLocation(pr.row));
+    if (matched.length >= MAX_LOCATIONS_PER_QUERY) {
+      truncated = true;
+      break;
+    }
   }
 
   return { locations: matched, truncated };

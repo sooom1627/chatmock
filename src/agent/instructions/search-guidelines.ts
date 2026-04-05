@@ -1,21 +1,57 @@
-export const SEARCH_GUIDELINES = `
-## 検索ツールの使い方と使い分け
+import "server-only";
 
-### mistore_events の使い方
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
+
+const HEADER = `## 検索ツールの使い方と使い分け`;
+
+function mistoreSection(f: SearchVarianceFlags): string {
+  const base = `### mistore_events の使い方
 - **現在開催中のイベント・催事を問われたら必ず呼ぶ**（日程・フロア・タイトル確認）
-- **\`query\` は常に渡す（空文字列 \`""\` = 開催中の全件、キーワードあり = その部分一致で絞り込み）**。0 件なら言い換えて **再呼び出し**してよい。\`shinjuku_brand\` と同様、表記揺れはサーバ側で緩く吸収される
+- **\`queries\` に文字列の配列を渡す。** \`[]\` = 開催中の全件。要素が1つ以上あるときは **OR**（いずれかの語がタイトル・フロア・説明に部分一致すればヒット）。`;
+
+  const varianceOn = `
+- **英字のみ・和文のみなど表記が分かれそうな催事では、和名・英名・略称など想定される表記を複数要素で並べる**（例: \`["アートサファリ", "Art Safari"]\`、\`["グッチ", "GUCCI"]\`）。単一語だけでは公式 JSON の表記とずれて 0 件になりやすい。
+- 0 件なら \`queries\` の語を増やす・変えて **再呼び出し**してよい。店頭ブランド CSV に載る名称との突合はサーバ側でも行うが、**モデル側の別表記列挙を必須とみなす**。`;
+
+  const varianceOff = `
+- **（催事の検索揺れ対応オフ）** サーバは表記ゆらぎ補正・CSV 別表記展開を行わない。**ユーザーの発話から主要キーワードを要約し、\`queries\` は原則1要素**（例: \`["グッチ"]\`）。0件なら **vertex_search** で正表記を確認してから再試行してよい。`;
+
+  const rest = `
 - vertex_search との使い分け:
   - 「今どんなイベントがある？」「何階でやってる？」「催事は？」→ mistore_events
   - 「レストランの営業時間は？」「化粧品フロアは？」→ vertex_search
-  - イベントと施設案内の両方が必要な場合は、両ツールを呼んでよい
+  - イベントと施設案内の両方が必要な場合は、両ツールを呼んでよい`;
 
-### shinjuku_brand の使い方（店頭ブランドの場所・電話）
-- **特定ブランドが新宿店のどこにあるか**（フロア・売場・カテゴリ・直通電話）を答えるときは **shinjuku_brand を優先**する。
-- ユーザーが「プラダ」「PRADA」「プラーダ」など揺れていても、**CSV に近い表記で \`query\` 引数を組み立てて呼ぶ**（ヒット 0 件や粗い候補なら和名・英字・カナを変えて再試行）。**和名・英名・カナのいずれかに完全一致するキーがあるときは索引で絞り込み**、それ以外はバルク部分一致で検索する。
+  return (
+    base +
+    (f.mistoreEvents ? varianceOn : varianceOff) +
+    rest
+  );
+}
+
+function shinjukuBrandSection(f: SearchVarianceFlags): string {
+  const base = `### shinjuku_brand の使い方（店頭ブランドの場所・電話）
+- **特定ブランドが新宿店のどこにあるか**（フロア・売場・カテゴリ・直通電話）を答えるときは **shinjuku_brand を優先**する。`;
+
+  const varianceOn = `
+- **\`queries\` に、想定される表記を複数要素で並べて渡す（OR）**。例: \`["グッチ", "GUCCI"]\`、\`["プラダ", "PRADA"]\`。**1要素だけにすることは避け、和名・英字・カタカナの別表記を足す。** ヒット 0 件なら表記を変えて再呼び出しする。`;
+
+  const varianceOff = `
+- **（ブランドの検索揺れ対応オフ）** サーバはひらがな／カタカナ等の表記ゆらぎ補正を行わない。**\`queries\` は原則1要素に主要語をまとめる。** 0件なら **vertex_search** で表記を確認してから再試行してよい。`;
+
+  const rest = `
 - 同一ブランドが複数フロア・複数売場に出ることがある。返却の **すべての locations** を踏まえて整理して答える。
 - **tools の各 location に \`floorGuideUrl\` / \`floorGuideTitle\` があり、そのブランドの売場があるフロアの公式案内 URL である。** ヒット時はチャット下部「参照」に **フロア単位で URL が重複除去されて載る。** ユーザーに階・館を案内するときはこれらのリンクを使う。
-- 店の規約・営業時間・一般の施設案内は vertex_search。ブランドの **棚場所・部門別の取扱** は shinjuku_brand。
+- 店の規約・営業時間・一般の施設案内は vertex_search。ブランドの **棚場所・部門別の取扱** は shinjuku_brand。`;
 
+  return (
+    base +
+    (f.shinjukuBrand ? varianceOn : varianceOff) +
+    rest
+  );
+}
+
+const VERTEX_AND_REST = `
 ### 検索すべき場合（vertex_search）
 - 営業時間、フロアガイド、**ブランド以外の**ショップ・フロアの一般案内
 - サービス（駐車場、免税、配送、ギフト包装、授乳室、ロッカー等）の詳細
@@ -55,3 +91,15 @@ export const SEARCH_GUIDELINES = `
 - 免税 / タックスフリー / Tax Free
 - 包装 / ラッピング / ギフト包装
 `.trim();
+
+/**
+ * mistore_events / shinjuku_brand の検索揺れガイドをフラグに応じて組み立てる。
+ */
+export function buildSearchGuidelines(searchVariance: SearchVarianceFlags): string {
+  return [
+    HEADER,
+    mistoreSection(searchVariance),
+    shinjukuBrandSection(searchVariance),
+    VERTEX_AND_REST,
+  ].join("\n\n");
+}

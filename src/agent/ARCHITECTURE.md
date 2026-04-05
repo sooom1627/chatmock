@@ -44,6 +44,7 @@ Browser (support-chat, useChat)
 - **ストリーミング**: `onTextDelta` でテキストデルタを route 経由で SSE へ流す。ツール実行中は接続維持のため API 側で heartbeat を送る（`route.ts`）。
 - **参照リンク**: `ToolContext.collectedSources` に積んだ `NormalizedSearchHit[]` をループ終了時に丸める。**チャット下部「参照」は最大 5 件**（`loop.ts` の `MAX_REFERENCE_SOURCES`）。
 - **ツールの絞り込み**: `AgentInput.enabledTools` が渡された場合、`filterToolSchemas` で OpenAI に渡す `tools` だけを制限する（UI のツール切り替えと連動）。
+- **検索揺れ対応**: `AgentInput.searchVariance`（`mistoreEvents` / `shinjukuBrand`、省略＝ON）で、該当ツールのサーバ正規化・別表記展開と `buildSearchGuidelines` の誘導文をまとめて切り替える（`ToolContext.searchVariance` と連動）。
 
 ### 図表（draw.io）
 
@@ -73,9 +74,9 @@ Browser (support-chat, useChat)
 | 名前 | 役割 |
 |------|------|
 | `vertex_search` | Vertex AI Search 経由で社内ドキュメント検索。ヒットはモデルへ全件渡しつつ、参照欄には **呼び出しあたりスコア順最大 3 件**（`vertex-search.ts`）を URL 重複なくマージ。 |
-| `mistore_events` | 公式 `events.json` を `@/features/mistore-events/server` 経由で取得・正規化。`query` は strict 都合で必須。**空文字列で開催中全件**、非空で部分一致絞り込み。**`collectedSources` にはマージしない**（参照欄がイベント URL で溢れるのを防ぐ）。 |
+| `mistore_events` | 公式 `events.json` を `@/features/mistore-events/server` 経由で取得・正規化。`queries`（文字列配列）は必須。**`[]` で開催中全件**、要素ありは **OR** で部分一致絞り込み。**`collectedSources` にはマージしない**（参照欄がイベント URL で溢れるのを防ぐ）。 |
 | `fetch_page` | 許可ドメインのみ URL の本文を取得。参照用メタデータを `NormalizedSearchHit` 形で `collectedSources` にマージ。 |
-| `shinjuku_brand` | 店頭ブランド CSV を `@/features/shinjuku-brand/server` で検索。**1 件以上ヒット時**、館・階に応じた **フロアガイド URL** を URL 単位で重複除去して `collectedSources` にマージ。モデルには `locations`（と任意で `truncated`）を JSON で返す。 |
+| `shinjuku_brand` | 店頭ブランド CSV を `@/features/shinjuku-brand/server` で検索。引数は **`queries`（文字列配列・OR）**。**1 件以上ヒット時**、館・階に応じた **フロアガイド URL** を URL 単位で重複除去して `collectedSources` にマージ。モデルには `locations`（と任意で `truncated`）を JSON で返す。 |
 
 ### データフロー（一文）
 
@@ -99,7 +100,7 @@ Browser (support-chat, useChat)
 
 | ざっくりした質問の型 | 第一候補ツール | コメント |
 |----------------------|----------------|----------|
-| いまの催事・イベント | `mistore_events` | `query` は strict のため必須（全件は `""`） |
+| いまの催事・イベント | `mistore_events` | `queries` は strict のため必須（全件は `[]`、複数語は OR） |
 | ○○ブランドはどこ | `shinjuku_brand` | 0 件なら表記変更で再呼び出し。規約・一般案内は `vertex_search` |
 | 営業時間・免税・授乳室など | `vertex_search` | ブランド「棚場」以外の施設・サービス |
 | 検索結果ページを読みたい | `fetch_page` | キーワード検索はしない。許可ドメインのみ |

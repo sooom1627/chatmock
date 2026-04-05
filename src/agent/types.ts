@@ -3,6 +3,7 @@ import "server-only";
 import type { ResponseInput } from "openai/resources/responses/responses";
 
 import type { NormalizedSearchHit } from "@/vertex-ai/types";
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
 
 export type ChatHistoryRole = "user" | "assistant";
 
@@ -13,6 +14,10 @@ export type AgentInput = {
   onTextDelta?: (delta: string) => void;
   /** 有効にするツール名リスト。未指定時は全ツールを使用。 */
   enabledTools?: string[];
+  /**
+   * mistore_events / shinjuku_brand の検索揺れ対応。キー省略は ON とみなす。
+   */
+  searchVariance?: Partial<SearchVarianceFlags>;
   /** トレースイベントのコールバック（サーバ側から呼ばれる）。 */
   onTrace?: (event: import("@/shared/types/trace").TraceEvent) => void;
 };

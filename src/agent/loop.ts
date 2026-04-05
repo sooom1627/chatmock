@@ -13,6 +13,7 @@ import type { ModelConfig } from "./model/config";
 import type { ToolRegistry, ToolContext } from "./tools";
 import { executeToolCall } from "./tools";
 import type { AgentResult } from "./types";
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
 import type { TraceEvent } from "./observability";
 
 export type LoopConfig = {
@@ -108,6 +109,7 @@ export async function executeLoop(params: {
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
   onTrace?: (event: TraceEvent) => void;
+  searchVariance: SearchVarianceFlags;
 }): Promise<AgentResult> {
   const {
     client,
@@ -120,10 +122,14 @@ export async function executeLoop(params: {
     signal,
     onTextDelta,
     onTrace,
+    searchVariance,
   } = params;
 
   const requestOpts = signal ? { signal } : undefined;
-  const toolContext: ToolContext = { collectedSources: [] };
+  const toolContext: ToolContext = {
+    collectedSources: [],
+    searchVariance,
+  };
 
   onTrace?.({ type: "loop_start", historyLength: Array.isArray(input) ? input.length - 1 : 0, inputLength: Array.isArray(input) ? input.length : 0 });
   onTrace?.({ type: "model_call", round: 0 });

@@ -1,5 +1,13 @@
 import "server-only";
 
+import { searchShinjukuBrands } from "@/features/shinjuku-brand/server";
+import type { SearchVarianceFlags } from "@/shared/types/search-variance";
+import { normalizeSearchVariance } from "@/shared/types/search-variance";
+import {
+  normalizeForQueryMatch,
+  normalizedQueryVariants,
+} from "@/shared/text/query-match";
+
 import type { NormalizedMistoreEvent } from "../types";
 
 const EVENTS_URL =
@@ -10,6 +18,8 @@ const FETCH_TIMEOUT_MS = 12_000;
 const MAX_DESCRIPTION_CHARS = 600;
 const MAX_EVENTS_PER_QUERY = 50;
 const CACHE_TTL_MS = 60_000;
+/** 店頭ブランド CSV から別表記を広げすぎないよう、ヒットを束ねる単位（brand_id 種類）の上限 */
+const MAX_BRAND_IDS_FOR_MISTORE_EVENT_ALIAS_EXPAND = 12;
 
 type RawFloorTag = { title?: unknown };
 type RawEventRow = {
@@ -40,10 +50,8 @@ function truncateUtf16(s: string, maxChars: number): string {
   return s.slice(0, maxChars).trimEnd() + "…";
 }
 
-/** brand-dataset と同様（NFKC・小文字・trim） */
-export function normalizeForMatch(s: string): string {
-  return s.trim().normalize("NFKC").toLowerCase();
-}
+/** brand・イベント共通のクエリ正規化（NFKC・小文字・trim）。後方互換名。 */
+export const normalizeForMatch = normalizeForQueryMatch;
 
 export function parseTokyoDateTime(s: unknown): Date | null {
   if (typeof s !== "string") return null;
@@ -131,9 +139,85 @@ export function mapUnknownRowToNormalized(
 }
 
 function buildNormBlob(event: NormalizedMistoreEvent): string {
-  return normalizeForMatch(
+  return normalizeForQueryMatch(
     `${event.title} ${event.floor ?? ""} ${event.description ?? ""}`,
   );
+}
+
+/**
+ * ユーザー入力（ひらがな・カタカナ・英字の表記）＋、該当が絞れるときは店頭ブランド CSV の和名・英名・カナを OR で使う。
+ * 催事タイトルが「GUCCI」のみ等でも和文キーワードでヒットしやすくする。
+ */
+function collectNormTermsForMistoreEventSearch(
+  query: string,
+  flags: SearchVarianceFlags,
+): string[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  if (!flags.mistoreEvents) {
+    const t = normalizeForQueryMatch(trimmed);
+    return t ? [t] : [];
+  }
+
+  const terms = new Set<string>();
+  for (const v of normalizedQueryVariants(trimmed)) {
+    if (v) terms.add(v);
+  }
+  if (terms.size === 0) {
+    const fb = normalizeForQueryMatch(trimmed);
+    if (fb) terms.add(fb);
+  }
+
+  const { locations } = searchShinjukuBrands(query, {
+    queryVariance: flags.shinjukuBrand,
+  });
+  const distinctBrandIds = new Set(locations.map((l) => l.brandId));
+  const expandAliases =
+    locations.length > 0 &&
+    distinctBrandIds.size > 0 &&
+    distinctBrandIds.size <= MAX_BRAND_IDS_FOR_MISTORE_EVENT_ALIAS_EXPAND;
+
+  if (expandAliases) {
+    for (const loc of locations) {
+      for (const piece of [loc.brandName, loc.brandNameEn, loc.brandNameKana]) {
+        const n = normalizeForQueryMatch(piece);
+        if (n) terms.add(n);
+      }
+    }
+  }
+
+  return [...terms];
+}
+
+/** 複数クエリ語句を渡したとき、各語句について展開した正規化語を集合で合算（全体で OR 一致用）。 */
+function collectNormTermsForManyMistoreQueries(
+  queries: string[],
+  flags: SearchVarianceFlags,
+): string[] {
+  const termSet = new Set<string>();
+  for (const q of queries) {
+    for (const t of collectNormTermsForMistoreEventSearch(q, flags)) {
+      if (t) termSet.add(t);
+    }
+  }
+  return [...termSet];
+}
+
+function resolveMistoreEventQueryStrings(options: {
+  query?: string;
+  queries?: string[];
+}): string[] {
+  if (options.queries !== undefined) {
+    return options.queries
+      .filter((x): x is string => typeof x === "string")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  const q = options.query;
+  if (typeof q !== "string") return [];
+  const t = q.trim();
+  return t === "" ? [] : [t];
 }
 
 export function extractEventArray(body: unknown): unknown[] {
@@ -214,18 +298,29 @@ export type SearchMistoreEventsResult = {
 };
 
 /**
- * 公式 events.json を取得し、開催中イベントを正規化。任意 query で normBlob 部分一致により絞り込む。
+ * 公式 events.json を取得し、開催中イベントを正規化。
+ * `queries` または従来の単一 `query` で normBlob 部分一致により絞り込む。複数語句は OR。
  */
 export async function searchMistoreEvents(options: {
+  /** 単一クエリ（後方互換）。`queries` 指定時は無視 */
   query?: string;
+  /** 複数キーワード。空配列は開催中の全件 */
+  queries?: string[];
   now?: Date;
+  /** 検索揺れ対応。未指定は両方 ON。 */
+  searchVariance?: Partial<SearchVarianceFlags>;
 }): Promise<SearchMistoreEventsResult> {
   const now = options.now ?? new Date();
+  const sv = normalizeSearchVariance(options.searchVariance);
   const prepared = await getPreparedActiveEvents(now);
-  const queryNorm = normalizeForMatch(options.query ?? "");
+  const queryStrings = resolveMistoreEventQueryStrings(options);
+  const terms =
+    queryStrings.length > 0
+      ? collectNormTermsForManyMistoreQueries(queryStrings, sv)
+      : [];
   const pool =
-    queryNorm.length > 0
-      ? prepared.filter((p) => p.normBlob.includes(queryNorm))
+    terms.length > 0
+      ? prepared.filter((p) => terms.some((t) => t.length > 0 && p.normBlob.includes(t)))
       : prepared;
 
   const events: NormalizedMistoreEvent[] = [];

@@ -8,97 +8,139 @@
 ## 1. 概要
 
 伊勢丹新宿店の問い合わせ対応チャットボットのバックエンドエージェント。
-OpenAI Responses API を用いた **単一エージェント + ツールループ** 構成で、
-社内ドキュメント検索（Vertex AI Search）を組み合わせて事実に基づいた回答を生成する。
+**OpenAI 公式フレームワーク（Model / Tools / Instructions+Guardrails）** に準拠した
+単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）を組み合わせる。
+Guardrails は OpenAI Agents SDK の 3 型（Input / Output / Tool）パターンを採用し、
+Observability は trace-first 方式で構造化ログを出力する。
 
 ### 設計原則
 
+- **OpenAI フレームワーク準拠**: Model / Tools / Instructions+Guardrails を明示的に分離する
 - **チャット完結**: Web ページへの誘導ではなく、チャット内で質問を解決する
 - **事実ベース**: 回答は検索結果に基づき、推測・ハルシネーションを排除する
-- **最小往復**: 不要なツール呼び出しを避け、応答速度を優先する
+- **Guardrails**: ルールベースの出力検証でプロンプトだけに依存しない安全性を確保する
 
 ---
 
-## 2. エージェントフロー
+## 2. ディレクトリ構成
+
+```
+src/agent/
+├── model/
+│   └── config.ts               # [Model] env 集約・OpenAI client 生成
+├── tools/
+│   ├── schemas.ts              # [Tools] vertex_search の JSON Schema
+│   ├── vertex-search.ts        # [Tools] vertex_search の実行ハンドラ
+│   ├── registry.ts             # [Tools] name → handler の Map + executeToolCall
+│   └── index.ts                # [Tools] 公開 API・createDefaultRegistry
+├── guardrails/
+│   ├── types.ts                # [Guardrails] Input/Output/Tool 3 型定義
+│   ├── output.ts               # [Guardrails] URL ドメイン・内部リーク検知
+│   └── index.ts                # [Guardrails] runOutputGuardrails・デフォルトセット
+├── instructions.ts             # [Instructions] システムプロンプト（9 セクション）
+├── loop.ts                     # [Orchestration] ツールループ実行
+├── observability.ts            # [Observability] 構造化トレースイベント
+├── types.ts                    # 共通型 (AgentInput, AgentResult, buildModelInput)
+├── run-agent.ts                # エントリポイント（薄いファサード）
+└── index.ts                    # 公開 API (runAgent のみ)
+```
+
+### OpenAI フレームワークとの対応
+
+| OpenAI フレームワーク要素 | 対応ファイル |
+|--------------------------|-------------|
+| **Model** | `model/config.ts` |
+| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/registry.ts` |
+| **Instructions** | `instructions.ts` |
+| **Guardrails** | `guardrails/types.ts`, `guardrails/output.ts` |
+
+---
+
+## 3. コンポーネント責務
+
+| ファイル | 責務 | 依存先 |
+|----------|------|--------|
+| `model/config.ts` | env パース集約・OpenAI client 生成 | `openai` |
+| `tools/schemas.ts` | `vertex_search` の FunctionTool 定義 | なし |
+| `tools/vertex-search.ts` | Vertex AI Search の呼び出しと結果正規化 | `src/vertex-ai/search.ts` |
+| `tools/registry.ts` | ToolHandler 型・ToolRegistry・executeToolCall | なし |
+| `instructions.ts` | システムプロンプト（9 セクション構成） | なし |
+| `guardrails/types.ts` | GuardrailResult・3 型のインターフェース定義 | なし |
+| `guardrails/output.ts` | URL ドメイン制限・内部情報リーク検知 | なし |
+| `loop.ts` | OpenAI ストリーム・ツールループ・assertResponseHealthy | `model/config.ts`, `tools/registry.ts`, `observability.ts` |
+| `observability.ts` | TraceEvent 型・createTracer | なし |
+| `types.ts` | AgentInput・AgentResult・buildModelInput・sanitizeHistory | `src/vertex-ai/types.ts` |
+| `run-agent.ts` | ファサード: 各コンポーネントを組み立てて executeLoop を呼ぶ | 全上記ファイル |
+| `index.ts` | 公開 API（`runAgent`, `AgentInput`, `AgentResult` のみ） | `run-agent.ts`, `types.ts` |
+
+---
+
+## 4. エージェントフロー
 
 ```mermaid
 sequenceDiagram
     participant Route as route.ts
-    participant Agent as runAgent
-    participant LLM as OpenAI Responses API
+    participant Facade as runAgent (run-agent.ts)
+    participant Loop as executeLoop (loop.ts)
+    participant Registry as ToolRegistry
     participant Search as Vertex AI Search
+    participant Guardrails as runOutputGuardrails
 
-    Route->>Agent: runAgent({ userMessage, history, signal, onTextDelta })
-    Agent->>Agent: buildModelInput()<br/>履歴サニタイズ + 上限切り詰め
+    Route->>Facade: runAgent({ userMessage, history, signal, onTextDelta })
+    Facade->>Facade: loadModelConfig() / createClient()
+    Facade->>Facade: buildModelInput() — 履歴サニタイズ + 上限切り詰め
+    Facade->>Loop: executeLoop(...)
 
-    Agent->>LLM: responses.stream()<br/>instructions + tools + input
-    Note right of LLM: temperature: 0.3<br/>max_output_tokens: 1024
+    Loop->>Loop: onTrace(loop_start)
+    Loop->>Loop: streamResponseRound() — instructions + tools + input
 
-    alt テキストのみ（検索不要な質問）
-        LLM-->>Agent: output_text (delta)
-        Agent-->>Route: onTextDelta → SSE
+    alt テキストのみ（検索不要）
+        Loop-->>Route: onTextDelta → SSE
+        Loop-->>Facade: { text, sources }
     else function_call: vertex_search
-        LLM-->>Agent: function_call({ query })
-        Agent->>Search: searchSupportDocs({ query })
-        Note right of Search: queryExpansionSpec: AUTO<br/>spellCorrectionSpec: AUTO
-        Search-->>Agent: NormalizedSearchHit[]
-        Agent->>LLM: function_call_output + previous_response_id
-        Note over Agent,LLM: ツールループ（最大 8 ラウンド）
-        LLM-->>Agent: output_text (delta)
-        Agent-->>Route: onTextDelta → SSE
+        Loop->>Registry: executeToolCall(registry, call, context)
+        Registry->>Search: searchSupportDocs({ query })
+        Search-->>Registry: NormalizedSearchHit[]
+        Registry-->>Loop: function_call_output
+        Loop->>Loop: streamResponseRound() — previous_response_id で継続
+        Loop-->>Route: onTextDelta → SSE
+        Loop-->>Facade: { text, sources }
     end
 
-    Agent-->>Route: { text }
+    Facade->>Guardrails: runOutputGuardrails(text, ...) — ログのみ
+    Facade-->>Route: AgentResult
 ```
 
 ---
 
-## 3. ファイル構成と責務
-
-```
-src/agent/
-├── run-agent.ts      # ツールループ制御・OpenAI 呼び出し
-├── instructions.ts   # システムプロンプト（9 セクション構成）
-├── tools.ts          # ツール定義（vertex_search の JSON Schema）
-└── index.ts          # 公開 API の re-export
-```
-
-| ファイル | 責務 | 依存先 |
-|----------|------|--------|
-| `run-agent.ts` | エージェントのエントリポイント。履歴組み立て、OpenAI ストリーム、ツール実行ループ、エラーハンドリング | `instructions.ts`, `tools.ts`, `src/vertex-ai/search.ts` |
-| `instructions.ts` | システムプロンプトの定義。セクション分割で差分を局所化 | なし |
-| `tools.ts` | `vertex_search` の OpenAI Function Tool 定義（`strict: true`） | なし |
-| `index.ts` | `runAgent`, `SYSTEM_INSTRUCTIONS`, `TOOLS` の re-export | 上記 3 ファイル |
-
----
-
-## 4. ツールループの詳細
+## 5. ツールループ詳細
 
 ```mermaid
 flowchart TD
-    Start[buildModelInput] --> First[streamResponseRound 1st]
+    Start[buildModelInput] --> Trace[onTrace: loop_start]
+    Trace --> First[streamResponseRound — round 0]
     First --> HasCall{function_call あり?}
-    HasCall -->|No| Done[return text]
-    HasCall -->|Yes| Exec[toolOutputForCall]
-    Exec --> Dispatch{ツール名}
-    Dispatch -->|vertex_search| Vertex[runVertexSearchOutput<br/>→ searchSupportDocs]
-    Dispatch -->|unknown| Unknown[error: unknown_tool]
-    Vertex --> Output[function_call_output JSON]
+    HasCall -->|No| Done[return text + sources]
+    HasCall -->|Yes| Exec[executeToolCall via ToolRegistry]
+    Exec --> Dispatch{registry.get 成功?}
+    Dispatch -->|Yes| Handler[vertexSearchHandler → searchSupportDocs]
+    Dispatch -->|No| Unknown[error: unknown_tool]
+    Handler --> Output[function_call_output JSON]
     Unknown --> Output
-    Output --> Guard{rounds < 8?}
-    Guard -->|Yes| Next[streamResponseRound<br/>previous_response_id で継続]
+    Output --> Guard{rounds < maxRounds?}
+    Guard -->|Yes| Next[streamResponseRound — previous_response_id]
     Next --> HasCall
-    Guard -->|No| Exceed[上限超過メッセージを返す]
+    Guard -->|No| Exceed[loopConfig.exceededMessage を返す]
 ```
 
-### 定数・パラメータ
+### パラメータ
 
 | 定数 | 値 | 説明 |
 |------|----|------|
-| `MAX_TOOL_ROUNDS` | 8 | ツールループの最大ラウンド数 |
+| `DEFAULT_LOOP_CONFIG.maxRounds` | 8 | ツールループの最大ラウンド数 |
 | `DEFAULT_CHAT_HISTORY_MAX_MESSAGES` | 30 | 履歴の最大メッセージ数（env で上書き可） |
 | `DEFAULT_MAX_OUTPUT_TOKENS` | 1024 | LLM 出力の最大トークン数（env で上書き可） |
-| `temperature` | 0.3 | 問い合わせ対応のため低めに固定 |
+| `DEFAULT_TEMPERATURE` | 0.3 | 問い合わせ対応のため低めに固定 |
 
 ### ツール出力フォーマット
 
@@ -116,98 +158,74 @@ flowchart TD
 
 // 異常: 引数不正
 { "error": "invalid_arguments", "message": "Missing or invalid query." }
+
+// 異常: 未登録ツール
+{ "error": "unknown_tool", "name": "...", "message": "This tool is not available." }
 ```
 
 ---
 
-## 5. システムプロンプト設計
+## 6. Guardrails
+
+OpenAI Agents SDK の 3 型ガードレールパターンに対応している。
+
+| 型 | ファイル | 現状 |
+|----|----------|------|
+| Input | `guardrails/types.ts`（定義のみ） | 未実装（将来拡張ポイント） |
+| Output | `guardrails/output.ts` | `urlDomainGuardrail`, `internalLeakGuardrail` 実装済み |
+| Tool | `guardrails/types.ts`（定義のみ） | 未実装（将来拡張ポイント） |
+
+**現フェーズの方針**: 出力ガードレールは **ログ出力のみ**（ブロックしない）。
+`pass: false` 時に `console.warn` + `onTrace(guardrail_check)` を発火する。
+
+### 出力ガードレール
+
+| 名前 | ルール |
+|------|--------|
+| `url_domain_restriction` | `isetan.mistore.jp`, `www.isetan.mistore.jp`, `mi-journey.jp` 以外の URL を検出 |
+| `internal_leak_detection` | スタックトレース・エラーメッセージ・環境変数名のリーク検出 |
+
+---
+
+## 7. Observability
+
+`observability.ts` の `createTracer()` が返す関数を `executeLoop` の `onTrace` に渡す。
+
+| TraceEvent | 発火タイミング |
+|------------|--------------|
+| `loop_start` | ループ開始時 |
+| `model_call` | OpenAI API 呼び出し直前（round 番号付き） |
+| `tool_call` | executeToolCall 呼び出し直前 |
+| `tool_result` | executeToolCall 完了後（durationMs 付き） |
+| `loop_end` | ループ正常終了時 |
+| `loop_error` | ループ内エラー時 |
+| `guardrail_check` | ガードレール検査後 |
+
+- **開発環境**: `console.log("[trace]", JSON.stringify(event))` で出力
+- **本番環境**: ノーオペレーション（将来 OpenTelemetry 等に差し替え可能）
+
+---
+
+## 8. システムプロンプト設計
 
 `instructions.ts` は 9 つのセクションを `---` 区切りで結合する。
 各セクションは独立した `const` で、変更差分を局所化する。
 
-```mermaid
-graph TD
-    subgraph promptStructure [SYSTEM_INSTRUCTIONS]
-        direction TB
-        S1["ROLE<br/>伊勢丹新宿店の案内スタッフとしての人格"]
-        S2["RESPONSE_POLICY<br/>チャット完結・3-5 文・敬語"]
-        S3["QUESTION_CLASSIFICATION<br/>3 パターン分類 + 聞き返しルール"]
-        S4["SEARCH_GUIDELINES<br/>検索判断・クエリ組み立て・同義語"]
-        S5["CONTEXT_RESOLUTION<br/>フォローアップの文脈補完"]
-        S6["ANSWER_RULES<br/>回答の組み立て 5 原則"]
-        S7["TOOL_OUTPUT<br/>ツール出力の解釈 + 3 段階フォールバック"]
-        S8["FEW_SHOT<br/>回答例 3 件"]
-        S9["PROHIBITIONS<br/>禁止事項 + URL/電話番号ガードレール"]
-        S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9
-    end
-```
-
-### 各セクションの要点
-
-#### ROLE
-- 伊勢丹新宿店の案内スタッフとして振る舞う
-
-#### RESPONSE_POLICY
-- チャット完結を最優先（ページ誘導は最終手段）
-- 3〜5 文 + 箇条書きに収める
-- です・ます調の敬語
-
-#### QUESTION_CLASSIFICATION
-- 質問を 3 パターンに分類:  **いつ・どこで** / **どのように** / **できる・できない**
-- 聞き返しは 1 回まで（単語のみ等で意図が複数に分かれる場合のみ）
-- フォローアップ質問は会話履歴から意図を補完し、聞き返さずに検索へ
-
-#### SEARCH_GUIDELINES
-- 事実確認が必要な質問では必ず検索
-- クエリはキーワード抽出して再構成（ユーザー文をそのまま使わない）
-- 同義語マッピング（トイレ/お化粧室、赤ちゃん/ベビー 等 9 組）を活用
-- 有用な結果が得られなければ最大 2〜3 回リトライ
-
-#### CONTEXT_RESOLUTION
-- 指示語・省略（「それ」「料金は？」）は直前の会話から対象を補完
-- 補完できなければ聞き返しルールに従う
-
-#### ANSWER_RULES
-- snippet のコピペ禁止 → 要約・統合して自然な文に
-- 矛盾があれば正直に伝える
-- 末尾に参照 URL をまとめて掲載
-- 確認できない情報は「公式情報では確認できませんでした」と明示
-
-#### TOOL_OUTPUT
-- `search_failed` → ユーザー向け障害メッセージ（内部情報は非表示）
-- 0 件時の 3 段階フォールバック:
-  1. クエリを変えて再検索（最大 1 回）
-  2. カテゴリ別案内先マップから該当窓口を提示
-  3. 必ず「次のアクション」を添えて終わる
-
-#### FEW_SHOT
-- 例 1: いつ・どこで（授乳室の場所）
-- 例 2: 聞き返し（「化粧品」に対する選択肢提示）
-- 例 3: できる・できない（ペット同伴の可否）
-
-#### PROHIBITIONS
-- 価格・在庫の断定禁止、医療・法律助言禁止、競合比較禁止
-- URL は検索結果由来のみ（ドメイン: `isetan.mistore.jp`, `mi-journey.jp`）
-- 電話番号は検索結果 or カテゴリ別案内先マップ記載のもののみ
+| セクション | 内容 |
+|------------|------|
+| `ROLE` | 伊勢丹新宿店の案内スタッフとしての人格 |
+| `RESPONSE_POLICY` | チャット完結・3-5 文・敬語 |
+| `QUESTION_CLASSIFICATION` | 3 パターン分類 + 聞き返しルール |
+| `SEARCH_GUIDELINES` | 検索判断・クエリ組み立て・同義語 |
+| `CONTEXT_RESOLUTION` | フォローアップの文脈補完 |
+| `ANSWER_RULES` | 回答の組み立て 5 原則 |
+| `TOOL_OUTPUT` | ツール出力の解釈 + 3 段階フォールバック |
+| `FEW_SHOT` | 回答例 3 件 |
+| `PROHIBITIONS` | 禁止事項 + URL/電話番号ガードレール（Instructions 側） |
 
 ---
 
-## 6. ツール定義
-
-`tools.ts` で定義される OpenAI Function Tool。現在は 1 本のみ。
-
-| 名前 | `vertex_search` |
-|------|-----------------|
-| strict | `true` |
-| パラメータ | `query: string`（必須） |
-| 実行先 | `src/vertex-ai/search.ts` → Discovery Engine v1 REST |
-| 戻り値 | `NormalizedSearchHit[]`（title, url, snippet, score?） |
-
-Vertex 側で `queryExpansionSpec: AUTO`（同義語展開）と `spellCorrectionSpec: AUTO`（タイポ補正）を有効化している。
-
----
-
-## 7. 履歴管理
+## 9. 履歴管理
 
 ```mermaid
 flowchart LR
@@ -215,7 +233,7 @@ flowchart LR
     Parse --> Build["buildModelInput()"]
     Build --> Sanitize["sanitizeHistory()<br/>user/assistant のみ残す"]
     Sanitize --> Trim["末尾 N 件に切り詰め<br/>CHAT_HISTORY_MAX_MESSAGES"]
-    Trim --> Input["ResponseInput として<br/>OpenAI に送信"]
+    Trim --> Input["ResponseInput として OpenAI に送信"]
 ```
 
 - `useChat` が送る `UIMessage[]` から最後の `user` メッセージを `userMessage` として分離
@@ -225,7 +243,7 @@ flowchart LR
 
 ---
 
-## 8. エラーハンドリング
+## 10. エラーハンドリング
 
 | 事象 | エージェント側の処理 | ユーザーへの見え方 |
 |------|---------------------|-------------------|
@@ -235,10 +253,11 @@ flowchart LR
 | ツールループ上限超過 | `output_text` があればそれを返す。なければ定型文 | 「処理が長くなりすぎたため…」 |
 | リクエストタイムアウト | AbortSignal による中断 | route.ts が SSE でタイムアウトメッセージを送出 |
 | 不明なツール呼び出し | `unknown_tool` エラーをツール出力として返す | モデルが別の手段で回答を試みる |
+| ガードレール違反 | `console.warn` + `onTrace(guardrail_check)` | ブロックしない（ログのみ） |
 
 ---
 
-## 9. 環境変数
+## 11. 環境変数
 
 | 変数 | 既定値 | 説明 |
 |------|--------|------|
@@ -251,12 +270,13 @@ Vertex 関連の環境変数は [`src/vertex-ai/`](../vertex-ai/) を参照。
 
 ---
 
-## 10. 拡張ポイント
+## 12. 拡張ポイント
 
 | 拡張 | 変更箇所 | 備考 |
 |------|----------|------|
-| ツール追加 | `tools.ts` にスキーマ追加、`run-agent.ts` の `toolOutputForCall` にハンドラ追加 | `MAX_TOOL_ROUNDS` の見直しも検討 |
+| ツール追加 | `tools/schemas.ts` にスキーマ追加、`tools/` に新ハンドラ作成、`tools/index.ts` の `createDefaultRegistry` にエントリ追加 | `loop.ts` は変更不要 |
+| Guardrails 強化 | `guardrails/output.ts` にルール追加 / `guardrails/index.ts` の `DEFAULT_OUTPUT_GUARDRAILS` を更新 | LLM ベースへの切り替えも同一インターフェースで対応可 |
 | プロンプト調整 | `instructions.ts` の該当セクション | セクション単位で差分が閉じる設計 |
 | 履歴上限変更 | 環境変数 `CHAT_HISTORY_MAX_MESSAGES` | コード変更不要 |
 | 出力長変更 | 環境変数 `OPENAI_MAX_OUTPUT_TOKENS` | コード変更不要 |
-| ストリーミング方式変更 | `streamResponseRound` + `route.ts` の SSE 書き込み | `onTextDelta` コールバックで疎結合 |
+| Observability 強化 | `observability.ts` の `createTracer` を OTel Exporter 等に差し替え | TraceEvent 型は維持 |

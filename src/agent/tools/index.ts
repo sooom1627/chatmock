@@ -1,0 +1,19 @@
+import "server-only";
+
+import type { FunctionTool } from "openai/resources/responses/responses";
+
+import { VERTEX_SEARCH_TOOL_NAME, VERTEX_SEARCH_SCHEMA } from "./schemas";
+import { createRegistry } from "./registry";
+import { vertexSearchHandler } from "./vertex-search";
+
+export { VERTEX_SEARCH_TOOL_NAME } from "./schemas";
+export type { ToolRegistry, ToolContext, ToolHandler } from "./registry";
+export { executeToolCall } from "./registry";
+
+/** OpenAI Responses API に渡すツールスキーマ一覧。 */
+export const TOOL_SCHEMAS: FunctionTool[] = [VERTEX_SEARCH_SCHEMA];
+
+/** デフォルトのツールレジストリ（name → handler の Map）を生成する。 */
+export function createDefaultRegistry() {
+  return createRegistry([[VERTEX_SEARCH_TOOL_NAME, vertexSearchHandler]]);
+}

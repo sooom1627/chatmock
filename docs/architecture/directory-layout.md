@@ -86,6 +86,21 @@ chatmock/
 
 複数 feature が増える場合は `src/features/<name>/` を並べる。`agent` と `vertex-ai` は **アプリ全体のインフラに近い**ため `features/` 配下には置かず、トップレベルの `src/agent` / `src/vertex-ai` とする。
 
+### サーバー専用のドメイン feature（例: 店頭ブランド）
+
+UI を持たず **データ＋サーバー専用ロジック**だけのドメインは、同じく `src/features/<name>/` に置き、`server/` 以下に `import "server-only"` を付けたモジュールをまとめる。CSV などの静的データは `data/`。エージェントのツール実装（OpenAI I/O・`collectedSources`）は `src/agent/tools/` に薄く残し、`features/.../server` を import する。
+
+```text
+src/features/shinjuku-brand/
+├── data/
+│   └── shinjuku-brand.csv
+├── types.ts                 # 共有しうる型（クライアントに import させない運用でも可）
+└── server/
+    ├── index.ts             # server-only の公開 API
+    ├── floor-guide.ts       # 純粋な URL・表記ロジック
+    └── brand-dataset.ts     # CSV 読込・索引・検索
+```
+
 ## import エイリアス
 
 `tsconfig.json` の `paths`: `@/*` → `./src/*`。

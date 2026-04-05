@@ -24,7 +24,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | LLM | **OpenAI** | **Responses API** + function / tool calling（`openai` 公式 SDK）。チャット応答の **トークンストリームは未対応**（`runAgent` 完了後に UI SSE で本文を送出）。 |
 | 社内ドキュメント検索 | **Vertex AI Search** | 実行は **`src/vertex-ai/search.ts`** が Discovery Engine **v1 REST**（`:search`）で実施。型・proto 参照に `@google-cloud/discoveryengine` を利用可。Next.js サーバ内のみ。別ホスト化しない。 |
 | ページ取得（ツール） | **fetch_page** | `fetch_page` ツール（`src/agent/tools/fetch-page.ts`）。指定 URL のページ本文を取得して返す。許可ドメインのみ。外部検索 API 不要。 |
-| 店頭ブランド（ツール） | **shinjuku_brand** | `shinjuku_brand` ツール（`src/agent/tools/shinjuku-brand.ts`）。`src/brand-data/shinjuku-brand.csv` を参照し、新宿店の取扱ブランドのフロア・売場・電話等を返す。 |
+| 店頭ブランド（ツール） | **shinjuku_brand** | `shinjuku_brand` ツール（`src/agent/tools/shinjuku-brand.ts` → `@/features/shinjuku-brand/server`）。データは `src/features/shinjuku-brand/data/shinjuku-brand.csv`。 |
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
 ※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
@@ -50,7 +50,7 @@ Browser (features/support-chat)
                 → tool: fetch_page
                     → 指定 URL のページ本文を fetch（同一サーバ内、許可ドメインのみ）
                 → tool: shinjuku_brand
-                    → src/brand-data/shinjuku-brand.csv を読み取り（同一サーバ内）
+                    → src/features/shinjuku-brand/data/shinjuku-brand.csv を読み取り（同一サーバ内）
 ```
 
 - **単一デプロイ単位**: UI・BFF・ツール実行は同一 Next.js プロセス（または同一アプリのサーバ）に置く。Vertex 専用の別サービスを立てない。

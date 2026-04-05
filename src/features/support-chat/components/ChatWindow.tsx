@@ -3,7 +3,14 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
-import { useLayoutEffect, useMemo, useRef, useState, useEffect } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 
 import { useAutoScroll } from "../hooks/use-auto-scroll";
 import { ChatInput } from "./ChatInput";
@@ -51,9 +58,14 @@ function textFromMessage(message: UIMessage | undefined): string {
 type Props = {
   enabledTools?: string[];
   onMessagesChange?: (messages: UIMessage[]) => void;
+  traceSlot?: (messages: UIMessage[]) => ReactNode;
 };
 
-export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
+export function ChatWindow({
+  enabledTools,
+  onMessagesChange,
+  traceSlot,
+}: Props) {
   const [draft, setDraft] = useState("");
   const clientTimeoutMs = useMemo(() => parseClientTimeoutMs(), []);
 
@@ -69,10 +81,44 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
     enabledToolsRef.current = enabledTools;
   }, [enabledTools]);
 
+  const clientTimeoutMsRef = useRef(clientTimeoutMs);
+  useEffect(() => {
+    clientTimeoutMsRef.current = clientTimeoutMs;
+  }, [clientTimeoutMs]);
+
   const onMessagesChangeRef = useRef(onMessagesChange);
   useEffect(() => {
     onMessagesChangeRef.current = onMessagesChange;
-  });
+  }, [onMessagesChange]);
+
+  /* eslint-disable react-hooks/refs -- DefaultChatTransport の fetch は送信時のみ ref を読む（インスタンスは1つ） */
+  const [transport] = useState(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        fetch: async (url, init) => {
+          const timeoutSignal = AbortSignal.timeout(clientTimeoutMsRef.current);
+          const base = init?.signal;
+          const signal =
+            base != null
+              ? AbortSignal.any([base, timeoutSignal])
+              : timeoutSignal;
+
+          const bodyObj =
+            init?.body != null
+              ? (JSON.parse(init.body as string) as object)
+              : {};
+          const patchedBody = JSON.stringify({
+            ...bodyObj,
+            ...(enabledToolsRef.current != null
+              ? { enabledTools: enabledToolsRef.current }
+              : {}),
+          });
+          return fetch(url, { ...init, signal, body: patchedBody });
+        },
+      }),
+  );
+  /* eslint-enable react-hooks/refs */
 
   const { messages, sendMessage, status, error, clearError } = useChat({
     onError:
@@ -81,29 +127,7 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
             console.error("[support-chat] useChat error", e);
           }
         : undefined,
-    transport: new DefaultChatTransport({
-      api: "/api/chat",
-      fetch: async (url, init) => {
-        const timeoutSignal = AbortSignal.timeout(clientTimeoutMs);
-        const base = init?.signal;
-        const signal =
-          base != null
-            ? AbortSignal.any([base, timeoutSignal])
-            : timeoutSignal;
-
-        const bodyObj =
-          init?.body != null
-            ? (JSON.parse(init.body as string) as object)
-            : {};
-        const patchedBody = JSON.stringify({
-          ...bodyObj,
-          ...(enabledToolsRef.current != null
-            ? { enabledTools: enabledToolsRef.current }
-            : {}),
-        });
-        return fetch(url, { ...init, signal, body: patchedBody });
-      },
-    }),
+    transport,
   });
 
   useEffect(() => {
@@ -113,10 +137,15 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
   useLayoutEffect(() => {
     const now = Date.now();
     const map = messageSeenAtRef.current;
+    let addedNewId = false;
     for (const m of messages) {
       if (!map.has(m.id)) {
         map.set(m.id, now);
+        addedNewId = true;
       }
+    }
+    if (!addedNewId) {
+      return;
     }
     const frame = requestAnimationFrame(() => {
       setMessageSeenAt(new Map(map));
@@ -147,8 +176,8 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
 
   const displayError = friendlyChatError(error);
 
-  return (
-    <section className="flex h-full min-h-0 flex-col">
+  const chatSection = (
+    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-400 dark:bg-sky-500"
@@ -193,4 +222,17 @@ export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
       </footer>
     </section>
   );
+
+  if (traceSlot != null) {
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+        {chatSection}
+        <div className="w-[360px] shrink-0 overflow-hidden">
+          {traceSlot(messages)}
+        </div>
+      </div>
+    );
+  }
+
+  return chatSection;
 }

@@ -3,8 +3,9 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
-import { useMemo, useState } from "react";
+import { useRef, useMemo, useState } from "react";
 
+import { useAutoScroll } from "../hooks/use-auto-scroll";
 import { ChatInput } from "./ChatInput";
 import { MessageList } from "./MessageList";
 
@@ -46,6 +47,9 @@ export function ChatWindow() {
   const [draft, setDraft] = useState("");
   const clientTimeoutMs = useMemo(() => parseClientTimeoutMs(), []);
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const scrollAnchorRef = useRef<HTMLDivElement>(null);
+
   const { messages, sendMessage, status, error, clearError } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
@@ -60,6 +64,8 @@ export function ChatWindow() {
       },
     }),
   });
+
+  useAutoScroll(messages, scrollContainerRef, scrollAnchorRef);
 
   const busy = status === "submitted" || status === "streaming";
 
@@ -83,29 +89,41 @@ export function ChatWindow() {
   const displayError = friendlyChatError(error);
 
   return (
-    <section className="flex w-full max-w-2xl flex-col gap-4">
-      <header>
-        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+    <section className="flex h-full flex-col">
+      <header className="shrink-0 border-b border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+        <h1 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
           サポートチャット
         </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          質問を入力して送信してください。回答はストリーミングで表示されます。
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          質問を入力してください。社内ドキュメントを検索して回答します。
         </p>
       </header>
-      <div className="flex h-full min-h-[320px] flex-col gap-4">
-        <MessageList messages={messages} showTyping={showTyping} />
+
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto px-4 py-4"
+      >
+        <div className="mx-auto max-w-2xl">
+          <MessageList messages={messages} showTyping={showTyping} />
+          <div ref={scrollAnchorRef} />
+        </div>
+      </div>
+
+      <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
         {displayError ? (
-          <p className="text-sm text-red-600 dark:text-red-400">
+          <p className="mb-2 text-center text-sm text-red-600 dark:text-red-400">
             {displayError}
           </p>
         ) : null}
-        <ChatInput
-          value={draft}
-          onChange={setDraft}
-          onSubmit={send}
-          disabled={busy}
-        />
-      </div>
+        <div className="mx-auto max-w-2xl">
+          <ChatInput
+            value={draft}
+            onChange={setDraft}
+            onSubmit={send}
+            disabled={busy}
+          />
+        </div>
+      </footer>
     </section>
   );
 }

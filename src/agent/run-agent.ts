@@ -14,6 +14,13 @@ import { searchSupportDocs } from "@/vertex-ai/search";
 
 const MAX_TOOL_ROUNDS = 8;
 
+const logVertexDev =
+  process.env.NODE_ENV === "development"
+    ? (label: string, data: unknown) => {
+        console.log(`[run-agent] ${label}`, data);
+      }
+    : () => {};
+
 function isFunctionToolCall(
   item: ResponseOutputItem,
 ): item is ResponseFunctionToolCall {
@@ -72,6 +79,12 @@ async function runVertexSearchOutput(
 
   try {
     const hits = await searchSupportDocs({ query, topK });
+    logVertexDev("vertex_search ← normalized hits", {
+      query,
+      topK,
+      hitCount: hits.length,
+      hits,
+    });
     return {
       type: "function_call_output",
       call_id: call.call_id,
@@ -79,6 +92,10 @@ async function runVertexSearchOutput(
     };
   } catch (e) {
     console.error("[run-agent] Vertex search failed", e);
+    logVertexDev("vertex_search ← error (tool output is search_failed JSON)", {
+      query,
+      topK,
+    });
     return {
       type: "function_call_output",
       call_id: call.call_id,

@@ -27,8 +27,18 @@ export async function POST(request: Request) {
 
   void body.history;
 
+  if (process.env.NODE_ENV === "development") {
+    console.log("[api/chat] → runAgent", {
+      message,
+      historyTurns: body.history?.length ?? 0,
+    });
+  }
+
   try {
     const { text } = await runAgent({ userMessage: message });
+    if (process.env.NODE_ENV === "development") {
+      console.log("[api/chat] ← reply", text);
+    }
     return NextResponse.json({ reply: text });
   } catch (e) {
     console.error("[api/chat]", e);

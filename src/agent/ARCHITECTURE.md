@@ -9,8 +9,8 @@
 
 伊勢丹新宿店の問い合わせ対応チャットボットのバックエンドエージェント。
 **OpenAI 公式フレームワーク（Model / Tools / Instructions+Guardrails）** に準拠した
-単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）と
-公式イベント一覧（`mistore_events` → mistore `events.json`）を組み合わせる。
+単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）、
+公式イベント一覧（`mistore_events` → mistore `events.json`）、および必要時の Web 検索（`web_search` → Google Custom Search + ページ本文取得）を組み合わせる。
 Guardrails は OpenAI Agents SDK の 3 型（Input / Output / Tool）パターンを採用し、
 Observability は trace-first 方式で構造化ログを出力する。
 
@@ -30,9 +30,10 @@ src/agent/
 ├── model/
 │   └── config.ts               # [Model] env 集約・OpenAI client 生成
 ├── tools/
-│   ├── schemas.ts              # [Tools] vertex_search / mistore_events の JSON Schema
+│   ├── schemas.ts              # [Tools] vertex_search / mistore_events / web_search の JSON Schema
 │   ├── vertex-search.ts        # [Tools] vertex_search の実行ハンドラ
 │   ├── mistore-events.ts       # [Tools] mistore_events（公式 events.json 取得・正規化）
+│   ├── web-search.ts           # [Tools] web_search（Custom Search + URL 本文抜粋）
 │   ├── registry.ts             # [Tools] name → handler の Map + executeToolCall
 │   └── index.ts                # [Tools] 公開 API・createDefaultRegistry
 ├── guardrails/
@@ -52,7 +53,7 @@ src/agent/
 | OpenAI フレームワーク要素 | 対応ファイル |
 |--------------------------|-------------|
 | **Model** | `model/config.ts` |
-| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/mistore-events.ts`, `tools/registry.ts`, `tools/index.ts` |
+| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/mistore-events.ts`, `tools/web-search.ts`, `tools/registry.ts`, `tools/index.ts` |
 | **Instructions** | `instructions/index.ts`（各セクションは `instructions/*.ts`） |
 | **Guardrails** | `guardrails/types.ts`, `guardrails/output.ts` |
 
@@ -63,9 +64,10 @@ src/agent/
 | ファイル | 責務 | 依存先 |
 |----------|------|--------|
 | `model/config.ts` | env パース集約・OpenAI client 生成 | `openai` |
-| `tools/schemas.ts` | `vertex_search` / `mistore_events` の FunctionTool 定義 | なし |
+| `tools/schemas.ts` | `vertex_search` / `mistore_events` / `web_search` の FunctionTool 定義 | なし |
 | `tools/vertex-search.ts` | Vertex AI Search の呼び出しと結果正規化 | `src/vertex-ai/search.ts` |
 | `tools/mistore-events.ts` | 公式 `events.json` の取得・開催中フィルタ・正規化（参照欄 `collectedSources` にはマージしない） | なし（HTTP GET のみ） |
+| `tools/web-search.ts` | Custom Search API・ヒット URL の `fetch`・本文抜粋（`collectedSources` に `NormalizedSearchHit` をマージ） | なし（外部 HTTP API） |
 | `tools/registry.ts` | ToolHandler 型・ToolRegistry・executeToolCall | なし |
 | `tools/index.ts` | `TOOL_SCHEMAS`・`createDefaultRegistry` の公開 | `schemas`, `registry`, 各ハンドラ |
 | `instructions/index.ts` | 9 セクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export | `instructions/*.ts` |
@@ -89,6 +91,7 @@ sequenceDiagram
     participant Registry as ToolRegistry
     participant Search as Vertex AI Search
     participant Mistore as mistore events.json
+    participant WebSearch as Custom Search + fetch
     participant Guardrails as runOutputGuardrails
 
     Route->>Facade: runAgent({ userMessage, history, signal, onTextDelta })
@@ -118,6 +121,14 @@ sequenceDiagram
         Loop->>Loop: streamResponseRound() — previous_response_id で継続
         Loop-->>Route: onTextDelta → SSE
         Loop-->>Facade: { text, sources }
+    else function_call: web_search
+        Loop->>Registry: executeToolCall(registry, call, context)
+        Registry->>WebSearch: Custom Search → fetch URLs → 抜粋
+        WebSearch-->>Registry: hits (+ content)
+        Registry-->>Loop: function_call_output
+        Loop->>Loop: streamResponseRound() — previous_response_id で継続
+        Loop-->>Route: onTextDelta → SSE
+        Loop-->>Facade: { text, sources }
     end
 
     Facade->>Guardrails: runOutputGuardrails(text, ...) — ログのみ
@@ -139,9 +150,11 @@ flowchart TD
     Dispatch -->|Yes| Pick{which_tool}
     Pick -->|vertex_search| Handler[vertexSearchHandler → searchSupportDocs]
     Pick -->|mistore_events| MistoreH[mistoreEventsHandler → events.json]
+    Pick -->|web_search| WebH[webSearchHandler → Custom Search + fetch]
     Dispatch -->|No| Unknown[error: unknown_tool]
     Handler --> Output[function_call_output JSON]
     MistoreH --> Output
+    WebH --> Output
     Unknown --> Output
     Output --> Guard{rounds < maxRounds?}
     Guard -->|Yes| Next[streamResponseRound — previous_response_id]
@@ -183,6 +196,12 @@ flowchart TD
 
 // mistore_events — 異常: 取得失敗
 { "error": "fetch_failed" }
+
+// web_search — 正常: ヒット（各要素に page 本文抜粋 `content` を含みうる）
+{ "hits": [{ "title": "...", "url": "...", "snippet": "...", "content": "..." }] }
+
+// web_search — 異常: API 未設定・HTTP 失敗など（`vertex_search` と同様に search_failed を返しうる）
+{ "error": "search_failed", "message": "..." }
 ```
 
 ---
@@ -228,6 +247,7 @@ OpenAI Agents SDK の 3 型ガードレールパターンに対応している�
 
 `tool_result` の `hitCount` は `loop.ts` がツール出力 JSON の `hits` 配列長からのみ設定する。
 `mistore_events` は `events` を返すため、成功時でも `hitCount` は `undefined` になりうる（`error` の有無で失敗判定は可能）。
+`web_search` は成功時 `hits` を返すため、`vertex_search` と同様に `hitCount` が付く場合がある。
 
 ---
 
@@ -241,7 +261,7 @@ OpenAI Agents SDK の 3 型ガードレールパターンに対応している�
 | `ROLE` | 伊勢丹新宿店の案内スタッフとしての人格 |
 | `RESPONSE_POLICY` | チャット完結・3-5 文・敬語 |
 | `QUESTION_CLASSIFICATION` | 3 パターン分類 + 聞き返しルール |
-| `SEARCH_GUIDELINES` | `vertex_search` / `mistore_events` の使い分け・検索判断・クエリ組み立て・同義語 |
+| `SEARCH_GUIDELINES` | `vertex_search` / `mistore_events` / `web_search` の使い分け・検索判断・クエリ組み立て・同義語 |
 | `CONTEXT_RESOLUTION` | フォローアップの文脈補完 |
 | `ANSWER_RULES` | 回答の組み立て 5 原則 |
 | `TOOL_OUTPUT` | ツール出力の解釈 + 3 段階フォールバック |
@@ -276,6 +296,8 @@ flowchart LR
 | 検索 0 件 | `{ "hits": [] }` をツール出力として返す | 3 段階フォールバック（再検索 → 案内先マップ → 次のアクション） |
 | mistore 取得失敗 | `fetch_failed` をツール出力として返す | instructions に従い催物場インフォメーション等へ案内 |
 | mistore 開催中 0 件 | `{ "events": [] }` をツール出力として返す | 現在開催中の催事なしとして回答（正常系） |
+| `web_search` 失敗 / 未設定 | `search_failed` 等をツール出力として返す | instructions / `TOOL_OUTPUT` に従い案内 |
+| `web_search` 0 件 | `{ "hits": [] }` をツール出力として返す | ヒットなしとして回答（正常系） |
 | OpenAI レスポンス失敗 | `assertResponseHealthy()` で throw | route.ts が SSE で汎用エラーメッセージを送出 |
 | ツールループ上限超過 | `output_text` があればそれを返す。なければ定型文 | 「処理が長くなりすぎたため…」 |
 | リクエストタイムアウト | AbortSignal による中断 | route.ts が SSE でタイムアウトメッセージを送出 |
@@ -293,7 +315,7 @@ flowchart LR
 | `OPENAI_MAX_OUTPUT_TOKENS` | `1024` | LLM 出力の最大トークン数 |
 | `CHAT_HISTORY_MAX_MESSAGES` | `30` | 履歴として渡すメッセージ数上限 |
 
-Vertex 関連の環境変数は [`src/vertex-ai/`](../vertex-ai/) を参照。
+Vertex 関連の環境変数は [`src/vertex-ai/`](../vertex-ai/) を参照。`web_search` 用は `GOOGLE_CUSTOM_SEARCH_API_KEY` / `GOOGLE_CUSTOM_SEARCH_ENGINE_ID`（`.env.local.example` 参照）。
 
 ---
 

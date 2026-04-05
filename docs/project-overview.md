@@ -23,8 +23,8 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 1. チャット UI から質問できる。
 2. サーバは **SSE** で逐次応答する。
 3. 通常の質問は OpenAI が直接答える。
-4. 検索が必要なとき **`vertex_search`** を実行する。
-5. 検索結果を根拠に回答する。
+4. 店舗・公式情報の確認には **`vertex_search`** や **`mistore_events`**、特定ページの本文確認が必要なときは **`web_search`** など、サーバ内ツールを使う。
+5. ツール結果を根拠に回答する。
 6. 見つからない場合は**確認できなかった旨を明示**する。
 
 対象例: サポート記事、製品ドキュメント、規約・ポリシー、FAQ。
@@ -48,7 +48,7 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 
 ### 一文方針
 
-**Next.js を単一実行基盤とし、UI は `useChat`、通信は SSE、推論は OpenAI、検索は同一サーバ内の `vertex_search` で Vertex AI Search を呼ぶ。**
+**Next.js を単一実行基盤とし、UI は `useChat`、通信は SSE、推論は OpenAI、根拠取得は同一サーバ内の function tools（`vertex_search` で Vertex AI Search、`mistore_events` で公式イベント、`web_search` で Custom Search 等）で行う。**
 
 ---
 
@@ -60,7 +60,7 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 2. **Function calling** とアプリ側ツール実行がそのまま合う。
 3. **SSE 必須**に素直。
 4. **UI 工数**を `useChat` で削減。
-5. 将来、web search や追加ツールを足しやすい。
+5. サーバ内に **`mistore_events`**・**`web_search`** など追加ツールを足しやすい（いずれも専用中継ホストなし）。
 
 ---
 
@@ -81,7 +81,7 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 
 <!-- annotation: AGENTS.md の表と二重だが、こちらはビジネス語彙多め -->
 
-- **OpenAI**: 会話、ツール選択、最終回答。`vertex_search` は function tool。
+- **OpenAI**: 会話、ツール選択、最終回答。`vertex_search` / `mistore_events` / `web_search` は function tool。
 - **Next.js**: UI + BFF。`/api/chat` で SSE。
 - **Vertex AI Search**: FAQ・記事・規約・ドキュメント検索。
 - **Vercel AI SDK**: メッセージ状態とストリーミング表示。
@@ -94,7 +94,7 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 
 ### 含める（初期）
 
-- 1 UI / 1 API route / 検索 1 ツール。
+- 1 UI / 1 API route / サーバ内の複数 function tool（Vertex 検索・公式イベント・必要時 Web）。
 - 最初から **streaming（SSE）**。
 - 検索が必要なときだけ Vertex。
 - 検索結果にないことは**断定させない**。0 件は**正常系**。
@@ -102,7 +102,7 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 
 ### 含めない（初期）
 
-複数ツール本番同時運用、マルチエージェント、高度 citation、管理画面、監査 UI、複雑なツールポリシー、human approval、独立評価基盤、別検索との併用、マルチテナント。
+ツール数・ルーティングがさらに複雑化した本番運用、マルチエージェント、高度 citation、管理画面、監査 UI、複雑なツールポリシー、human approval、独立評価基盤、別検索との併用、マルチテナント。
 
 ### 追加機能
 
@@ -129,9 +129,11 @@ OpenAI ベースの**カスタマーサポート向けチャットエージェ�
 
 カスタマーサポート担当。明確・簡潔。**不明は不明**。**ツールにない事実を補完しない**。
 
-### `vertex_search` を使う
+### ツールを使う（概要）
 
-規約・返品・ポリシー、仕様・手順、記事・ドキュメント、FAQ など**事実確認**が要るとき。
+- **`vertex_search`**: 規約・返品・ポリシー、仕様・手順、記事・ドキュメント、FAQ など**公式ドキュメント上の事実確認**が要るとき。
+- **`mistore_events`**: 新宿店で**現在開催中のイベント・催事**の有無・フロア・期間を答えるとき。
+- **`web_search`**: **特定 URL の本文レベル**の確認や、Vertex に無い公開ページの裏取りが必要なとき（乱用しない前提。実装は `instructions` を正とする）。
 
 ### ツールを使わない
 
@@ -151,8 +153,8 @@ Agent Builder の Customer Service テンプレは**設計と文面の参考**�
 
 | 状況 | 方針 |
 |------|------|
-| Vertex 失敗 | 「検索結果を確認できなかった」等。内部ログに詳細。 |
-| 0 件 | 正常。「該当情報を確認できなかった」。 |
+| Vertex / `web_search` 失敗 | 「検索結果を確認できなかった」等。内部ログに詳細。 |
+| 0 件（Vertex / Web） | 正常。「該当情報を確認できなかった」。 |
 | OpenAI 失敗 | 汎用メッセージ。技術詳細を出しすぎない。 |
 | 長文ヒット | 上位のみ要約・正規化。HTML ノイズ除去。 |
 
@@ -160,7 +162,7 @@ Agent Builder の Customer Service テンプレは**設計と文面の参考**�
 
 ## 将来の拡張候補（初期は入れない）
 
-built-in web search、ローカル FAQ ストア、observability、evaluation、citation 強化、会話メモリ最適化、instructions 多言語、複数 tool。
+ローカル FAQ ストア、observability 本番配線、evaluation、citation 強化、会話メモリ最適化、instructions 多言語、さらなる function tool の追加。
 
 ---
 

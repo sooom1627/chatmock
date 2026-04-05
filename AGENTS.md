@@ -23,6 +23,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
 | LLM | **OpenAI** | **Responses API** + function / tool calling（`openai` 公式 SDK）。チャット応答の **トークンストリームは未対応**（`runAgent` 完了後に UI SSE で本文を送出）。 |
 | 社内ドキュメント検索 | **Vertex AI Search** | 実行は **`src/vertex-ai/search.ts`** が Discovery Engine **v1 REST**（`:search`）で実施。型・proto 参照に `@google-cloud/discoveryengine` を利用可。Next.js サーバ内のみ。別ホスト化しない。 |
+| Web 検索（ツール） | **Google Custom Search JSON API** | `web_search` ツール（`src/agent/tools/web-search.ts`）。検索結果 URL の本文を同一サーバから `fetch` して要約用に渡す。API キー・検索エンジン ID は env。 |
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
 ※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
@@ -45,6 +46,8 @@ Browser (features/support-chat)
                     → src/vertex-ai/search.ts → Vertex AI Search
                 → tool: mistore_events
                     → mistore.jp 公式 events.json（HTTP GET、同一サーバ内）
+                → tool: web_search
+                    → Google Custom Search API → ヒット URL を fetch（同一サーバ内）
 ```
 
 - **単一デプロイ単位**: UI・BFF・ツール実行は同一 Next.js プロセス（または同一アプリのサーバ）に置く。Vertex 専用の別サービスを立てない。
@@ -58,7 +61,7 @@ Browser (features/support-chat)
 |----------------|------|
 | `src/app/api/chat/route.ts` | **接合点**: リクエスト受付、エージェント実行の起動、**SSE 出力**（段階導入）。薄く保つ。 |
 | `src/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループ。Vertex は **この層からのみ** `src/vertex-ai` を呼ぶ。 |
-| `src/agent/tools/` | `vertex_search` / `mistore_events` の **JSON schema** とハンドラ。 |
+| `src/agent/tools/` | `vertex_search` / `mistore_events` / `web_search` の **JSON schema** とハンドラ。 |
 | `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
 | `src/vertex-ai/*` | 認証（`auth.ts`）、**REST 検索**（`search.ts` + `getAccessToken`）、**結果の正規化**（`NormalizedSearchHit`、上位件数・スニペットの軽量 HTML 除去。0 件は `[]`）。詳細は `search.ts` のコメント。 |
 | `src/features/support-chat/*` | **フロントレイヤー**: UI・`useChat`（`/api/chat` SSE）・型。`agent` / `vertex-ai` を import しない。 |
@@ -99,6 +102,8 @@ src/
 | `VERTEX_ENGINE_ID` | Vertex AI Search のエンジン ID（実装は `…/engines/{id}/servingConfigs/…` パス。dataStores のみの構成は `search.ts` の組み立て要変更） |
 | `CHAT_HISTORY_MAX_MESSAGES` | 会話履歴として Responses API に渡すメッセージ数上限（user/assistant 合算、末尾から切り詰め）。未設定または無効値時は `run-agent.ts` 内の既定（30） |
 | `GOOGLE_APPLICATION_CREDENTIALS` | ローカル等での SA JSON パス |
+| `GOOGLE_CUSTOM_SEARCH_API_KEY` | `web_search` 用 Custom Search JSON API キー |
+| `GOOGLE_CUSTOM_SEARCH_ENGINE_ID` | `web_search` 用検索エンジン ID（`cx`） |
 
 `.env.local` はコミットしない。
 
@@ -108,8 +113,9 @@ src/
 
 - **`vertex_search`**: 実装でリネームする場合は `src/agent/tools/` と instructions を一括更新。
 - **`mistore_events`**: 伊勢丹新宿店公式 `events.json` を取得し、開催中イベントを正規化して返す。リネーム時も同上。
-- **実行場所**: サーバのみ。クライアントから Vertex や mistore を直接呼ばない。
-- **入力/出力**: Vertex 結果は `src/vertex-ai/types.ts` の `NormalizedSearchHit` に準拠。イベントはツール内で正規化し、モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。
+- **`web_search`**: Google Custom Search でクエリに一致するページを探し、上位件の本文抜粋を取得して返す。リネーム時も `src/agent/tools/`・instructions・env 例を一括更新。
+- **実行場所**: サーバのみ。クライアントから Vertex・mistore・Custom Search を直接呼ばない。
+- **入力/出力**: Vertex 結果は `src/vertex-ai/types.ts` の `NormalizedSearchHit` に準拠。イベントはツール内で正規化し、モデルには **正規化済み** の要約・URL 等のみ渡す（生 HTML 丸投げ禁止）。`web_search` の参照用メタデータは `NormalizedSearchHit` 形で `collectedSources` にマージしうる。
 
 ---
 
@@ -117,8 +123,8 @@ src/
 
 1. Vertex のための **追加ホスト / 専用中継サービス**を増やさない。
 2. チャット応答は **SSE**（ストリーミング後回しにしない）。
-3. ツールは **`vertex_search`**（Vertex）と **`mistore_events`**（公式イベント JSON）の 2 本。いずれも同一 Next.js サーバ内で実行し、専用中継サービスは増やさない。
-4. **OpenAI** と **Vertex 呼び出し**の責務を混ぜない（境界は上表）。
+3. ツールは **`vertex_search`**（Vertex）、**`mistore_events`**（公式イベント JSON）、**`web_search`**（Custom Search + ページ取得）の **3 本**。いずれも同一 Next.js サーバ内で実行し、専用中継サービスは増やさない。
+4. **OpenAI** と **Vertex 呼び出し**の責務を混ぜない（`vertex_search` が Vertex 層の唯一の入口。`web_search` は Vertex を経由しない）。
 
 ---
 
@@ -136,7 +142,8 @@ src/
 | 事象 | 振る舞い |
 |------|----------|
 | Vertex 呼び出し失敗 | SSE でユーザー向けに検索不能を伝えつつ終了。詳細はサーバログのみ。 |
-| 検索 0 件 | 正常完了扱い。モデルに「見つからなかった」と回答させる。 |
+| `web_search` 失敗・API 未設定 | ツール結果として `search_failed` を返し、モデルが案内文を生成。詳細はサーバログのみ。 |
+| 検索 0 件（Vertex / `web_search` の `hits`） | 正常完了扱い。モデルに「見つからなかった」と回答させる。 |
 | OpenAI 失敗 | SSE 終了、クライアントに汎用エラー。スタックや生メッセージを UI に出さない。 |
 
 ---
@@ -156,7 +163,7 @@ src/
 
 ## 初期スコープ外（短リスト）
 
-マルチツール本番運用、マルチエージェント、管理画面、監査 UI、複雑な citation パイプライン、human-in-the-loop、_evaluation 基盤、マルチテナント。詳細は overview。
+大規模なツール数・複雑なツールルーティングの本番運用、マルチエージェント、管理画面、監査 UI、複雑な citation パイプライン、human-in-the-loop、_evaluation 基盤、マルチテナント。詳細は overview。
 
 ---
 

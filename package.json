@@ -13,6 +13,7 @@
     "@ai-sdk/react": "^3.0.146",
     "@google-cloud/discoveryengine": "^2.6.0",
     "ai": "^6.0.144",
+    "cheerio": "^1.2.0",
     "google-auth-library": "^10.6.2",
     "next": "16.2.2",
     "openai": "^6.33.0",

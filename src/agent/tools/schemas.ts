@@ -4,6 +4,7 @@ import type { FunctionTool } from "openai/resources/responses/responses";
 
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
 export const MISTORE_EVENTS_TOOL_NAME = "mistore_events" as const;
+export const WEB_SEARCH_TOOL_NAME = "web_search" as const;
 
 /** OpenAI Responses API (`responses.create` の `tools`) 向けの定義。 */
 export const VERTEX_SEARCH_SCHEMA: FunctionTool = {
@@ -37,5 +38,24 @@ export const MISTORE_EVENTS_SCHEMA: FunctionTool = {
     additionalProperties: false,
     properties: {},
     required: [],
+  },
+};
+
+export const WEB_SEARCH_SCHEMA: FunctionTool = {
+  type: "function",
+  name: WEB_SEARCH_TOOL_NAME,
+  strict: true,
+  description:
+    "特定のURLの詳しい内容（ページ本文）や、ページ内部の情報を直接読み込んで確認する必要がある場合にのみ使用する。一般的な知識やトレンドの回答には使用してはならない。検索によって特定のページを探し、その本文を読み込んで事実確認を行うためのツール。",
+  parameters: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      query: {
+        type: "string",
+        description: "検索するキーワード・短文（日本語）",
+      },
+    },
+    required: ["query"],
   },
 };

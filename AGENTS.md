@@ -22,7 +22,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | 言語 | **TypeScript** | |
 | チャット UI・ストリーム | **Vercel AI SDK** | `ai`, `@ai-sdk/react` — **`useChat`**。SSE で受信。 |
 | LLM | **OpenAI** | **Responses API** + streaming、function / tool calling。`openai` 公式 SDK。 |
-| 社内ドキュメント検索 | **Vertex AI Search** | **`@google-cloud/discoveryengine`**（Discovery Engine API）。Next.js サーバ内のみ。別ホスト化しない。 |
+| 社内ドキュメント検索 | **Vertex AI Search** | 実行は **`src/vertex-ai/search.ts`** が Discovery Engine **v1 REST**（`:search`）で実施。型・proto 参照に `@google-cloud/discoveryengine` を利用可。Next.js サーバ内のみ。別ホスト化しない。 |
 | GCP 認証 | **google-auth-library** | サービスアカウント等。ローカルは `GOOGLE_APPLICATION_CREDENTIALS`。 |
 
 ※ バージョンは `package.json` を正とする。スタック変更時はこの表を更新する。
@@ -58,7 +58,7 @@ Browser (features/support-chat)
 | `src/agent/run-agent.ts` | OpenAI 呼び出し、ストリーム、tool ループ。Vertex は **この層からのみ** `src/vertex-ai` を呼ぶ。 |
 | `src/agent/tools.ts` | `vertex_search` の **JSON schema**（ツール定義）。 |
 | `src/agent/instructions.ts` | system メッセージ。**詳細方針**はコードを正とする。 |
-| `src/vertex-ai/*` | 認証、検索 API、**結果の正規化**。 |
+| `src/vertex-ai/*` | 認証（`auth.ts`）、**REST 検索**（`search.ts` + `getAccessToken`）、**結果の正規化**（`NormalizedSearchHit`、上位件数・スニペットの軽量 HTML 除去。0 件は `[]`）。詳細は `search.ts` のコメント。 |
 | `src/features/support-chat/*` | **フロントレイヤー**: UI・`api/post-chat`・型。`agent` / `vertex-ai` を import しない。 |
 
 ---
@@ -94,7 +94,7 @@ src/
 | `OPENAI_MODEL` | 既定モデル ID |
 | `GOOGLE_CLOUD_PROJECT` | GCP プロジェクト |
 | `GOOGLE_CLOUD_LOCATION` | 例: `global` |
-| `VERTEX_ENGINE_ID` | Vertex AI Search のデータストア / エンジン識別子（命名は実装時の API に合わせる） |
+| `VERTEX_ENGINE_ID` | Vertex AI Search のエンジン ID（実装は `…/engines/{id}/servingConfigs/…` パス。dataStores のみの構成は `search.ts` の組み立て要変更） |
 | `GOOGLE_APPLICATION_CREDENTIALS` | ローカル等での SA JSON パス |
 
 `.env.local` はコミットしない。

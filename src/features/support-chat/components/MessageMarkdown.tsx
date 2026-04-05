@@ -24,7 +24,7 @@ type Props = {
 
 export function MessageMarkdown({ text }: Props) {
   return (
-    <div className="prose prose-sm mt-1 max-w-none dark:prose-invert prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-headings:mb-2 prose-headings:mt-3 first:prose-headings:mt-0">
+    <div className="prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-p:first:mt-0 prose-p:last:mb-0 prose-ul:my-2 prose-ol:my-2 prose-headings:mb-2 prose-headings:mt-3 prose-headings:first:mt-0">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
         {text}
       </ReactMarkdown>

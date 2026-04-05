@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
-import { useRef, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useAutoScroll } from "../hooks/use-auto-scroll";
 import { ChatInput } from "./ChatInput";
@@ -49,6 +49,10 @@ export function ChatWindow() {
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const messageSeenAtRef = useRef<Map<string, number>>(new Map());
+  const [messageSeenAt, setMessageSeenAt] = useState<Map<string, number>>(
+    () => new Map(),
+  );
 
   const { messages, sendMessage, status, error, clearError } = useChat({
     transport: new DefaultChatTransport({
@@ -64,6 +68,20 @@ export function ChatWindow() {
       },
     }),
   });
+
+  useLayoutEffect(() => {
+    const now = Date.now();
+    const map = messageSeenAtRef.current;
+    for (const m of messages) {
+      if (!map.has(m.id)) {
+        map.set(m.id, now);
+      }
+    }
+    const frame = requestAnimationFrame(() => {
+      setMessageSeenAt(new Map(map));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages]);
 
   useAutoScroll(messages, scrollContainerRef, scrollAnchorRef);
 
@@ -89,27 +107,32 @@ export function ChatWindow() {
   const displayError = friendlyChatError(error);
 
   return (
-    <section className="flex h-full flex-col">
-      <header className="shrink-0 border-b border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <h1 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+    <section className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-400 dark:bg-sky-500"
+          aria-hidden
+        />
+        <h1 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           サポートチャット
         </h1>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          質問を入力してください。社内ドキュメントを検索して回答します。
-        </p>
       </header>
 
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-5"
       >
         <div className="mx-auto max-w-2xl">
-          <MessageList messages={messages} showTyping={showTyping} />
+          <MessageList
+            messages={messages}
+            showTyping={showTyping}
+            messageSeenAt={messageSeenAt}
+          />
           <div ref={scrollAnchorRef} />
         </div>
       </div>
 
-      <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <footer className="shrink-0 border-t border-zinc-200 bg-white px-4 pb-3 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
         {displayError ? (
           <p className="mb-2 text-center text-sm text-red-600 dark:text-red-400">
             {displayError}
@@ -123,6 +146,9 @@ export function ChatWindow() {
             disabled={busy}
           />
         </div>
+        <p className="mx-auto mt-3 max-w-2xl text-center text-[11px] leading-relaxed text-zinc-400 dark:text-zinc-500">
+          回答は参考情報です。重要な判断は公式ドキュメントや担当者にご確認ください。
+        </p>
       </footer>
     </section>
   );

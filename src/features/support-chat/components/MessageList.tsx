@@ -1,12 +1,96 @@
 "use client";
 
 import type { UIMessage } from "ai";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { MessageMarkdown } from "./MessageMarkdown";
+
+const ASSISTANT_DISPLAY_NAME = "サポート";
+const USER_DISPLAY_NAME = "私";
+
+const rtf = new Intl.RelativeTimeFormat("ja", { numeric: "auto" });
+
+function formatSeenAgo(seenAtMs: number, nowMs: number): string {
+  if (nowMs <= 0) {
+    return "たった今";
+  }
+  const sec = Math.round((nowMs - seenAtMs) / 1000);
+  if (sec < 45) {
+    return "たった今";
+  }
+  const min = Math.floor(sec / 60);
+  if (min < 60) {
+    return rtf.format(-min, "minute");
+  }
+  const hour = Math.floor(min / 60);
+  if (hour < 24) {
+    return rtf.format(-hour, "hour");
+  }
+  const day = Math.floor(hour / 24);
+  if (day < 7) {
+    return rtf.format(-day, "day");
+  }
+  const week = Math.floor(day / 7);
+  if (week < 5) {
+    return rtf.format(-week, "week");
+  }
+  const month = Math.floor(day / 30);
+  return rtf.format(-month, "month");
+}
+
+const TICK_MS = 60_000;
+
+type ClockStore = {
+  nowMs: number;
+  listeners: Set<() => void>;
+  intervalId: number | null;
+};
+
+const clockStore: ClockStore = {
+  nowMs: 0,
+  listeners: new Set(),
+  intervalId: null,
+};
+
+function getClockSnapshot(): number {
+  return clockStore.nowMs;
+}
+
+function subscribeClock(onStoreChange: () => void) {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  clockStore.listeners.add(onStoreChange);
+  if (clockStore.intervalId === null) {
+    clockStore.nowMs = Date.now();
+    clockStore.intervalId = window.setInterval(() => {
+      clockStore.nowMs = Date.now();
+      for (const l of clockStore.listeners) {
+        l();
+      }
+    }, TICK_MS);
+  }
+  return () => {
+    clockStore.listeners.delete(onStoreChange);
+    if (clockStore.listeners.size === 0 && clockStore.intervalId !== null) {
+      window.clearInterval(clockStore.intervalId);
+      clockStore.intervalId = null;
+    }
+  };
+}
+
+function useTickingNow() {
+  return useSyncExternalStore(
+    subscribeClock,
+    getClockSnapshot,
+    () => 0,
+  );
+}
 
 type Props = {
   messages: UIMessage[];
   showTyping: boolean;
+  messageSeenAt: Map<string, number>;
 };
 
 function textFromMessage(message: UIMessage): string {
@@ -19,22 +103,25 @@ function textFromMessage(message: UIMessage): string {
     .join("");
 }
 
-function AssistantIcon() {
+function MetaLine({
+  name,
+  seenAtMs,
+}: {
+  name: string;
+  seenAtMs: number;
+}) {
+  const nowMs = useTickingNow();
+  const label =
+    seenAtMs <= 0 ? "たった今" : formatSeenAgo(seenAtMs, nowMs);
+
   return (
-    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-200 dark:bg-zinc-700">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        className="h-4 w-4 text-zinc-600 dark:text-zinc-300"
-      >
-        <path
-          fillRule="evenodd"
-          d="M10 2a6 6 0 0 0-6 6c0 1.887-.454 3.665-1.257 5.234a.75.75 0 0 0 .515 1.076 32.91 32.91 0 0 0 3.256.508 3.5 3.5 0 0 0 6.972 0 32.903 32.903 0 0 0 3.256-.508.75.75 0 0 0 .515-1.076A11.448 11.448 0 0 1 16 8a6 6 0 0 0-6-6ZM8.05 14.943a33.54 33.54 0 0 0 3.9 0 2 2 0 0 1-3.9 0Z"
-          clipRule="evenodd"
-        />
-      </svg>
-    </div>
+    <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">
+      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+        {name}
+      </span>
+      <span aria-hidden> · </span>
+      <span>{label}</span>
+    </p>
   );
 }
 
@@ -48,31 +135,104 @@ function TypingDots() {
   );
 }
 
-export function MessageList({ messages, showTyping }: Props) {
+function CopyReplyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = useCallback(async () => {
+    if (!text.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }, [text]);
+
   return (
-    <div className="flex flex-col gap-4">
-      {messages.map((m) =>
-        m.role === "user" ? (
-          <div key={m.id} className="flex justify-end">
-            <div className="max-w-[80%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-2.5 text-sm text-white shadow-sm dark:bg-blue-500">
-              <p className="whitespace-pre-wrap leading-relaxed">
-                {textFromMessage(m)}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div key={m.id} className="flex items-start gap-2.5">
-            <AssistantIcon />
-            <div className="max-w-[80%] rounded-2xl rounded-tl-md bg-zinc-100 px-4 py-2.5 text-sm shadow-sm dark:bg-zinc-800">
-              <MessageMarkdown text={textFromMessage(m)} />
-            </div>
-          </div>
-        ),
+    <button
+      type="button"
+      onClick={() => void copy()}
+      className="mt-2 inline-flex items-center gap-1 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+      aria-label={copied ? "コピーしました" : "回答をコピー"}
+    >
+      {copied ? (
+        <span className="text-xs text-zinc-500">コピーしました</span>
+      ) : (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="h-4 w-4"
+          aria-hidden
+        >
+          <path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h3.879a1.5 1.5 0 0 1 1.06.44l3.122 3.12A1.5 1.5 0 0 1 17 6.622V12.5a1.5 1.5 0 0 1-1.5 1.5h-1v-3.379a3 3 0 0 0-.879-2.121L10.5 5.379A3 3 0 0 0 8.379 4.5H7v-1Z" />
+          <path d="M4.5 6A1.5 1.5 0 0 0 3 7.5v9A1.5 1.5 0 0 0 4.5 18h7a1.5 1.5 0 0 0 1.5-1.5v-5.379a1.5 1.5 0 0 0-.44-1.06L9.44 6.439A1.5 1.5 0 0 0 8.378 6H4.5Z" />
+        </svg>
       )}
+    </button>
+  );
+}
+
+function TodaySeparator() {
+  return (
+    <div
+      className="mb-6 flex items-center gap-3"
+      role="separator"
+      aria-label="今日"
+    >
+      <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-700" />
+      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+        今日
+      </span>
+      <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-700" />
+    </div>
+  );
+}
+
+export function MessageList({
+  messages,
+  showTyping,
+  messageSeenAt,
+}: Props) {
+  return (
+    <div className="flex flex-col gap-6">
+      {messages.length > 0 ? <TodaySeparator /> : null}
+      {messages.map((m) => {
+        const seenAt = messageSeenAt.get(m.id) ?? 0;
+        if (m.role === "user") {
+          return (
+            <div key={m.id} className="flex flex-col items-end gap-0">
+              <MetaLine name={USER_DISPLAY_NAME} seenAtMs={seenAt} />
+              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-zinc-100 px-4 py-2.5 text-sm text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+                <p className="whitespace-pre-wrap leading-relaxed">
+                  {textFromMessage(m)}
+                </p>
+              </div>
+            </div>
+          );
+        }
+        const body = textFromMessage(m);
+        return (
+          <div key={m.id} className="flex flex-col items-start gap-0">
+            <MetaLine name={ASSISTANT_DISPLAY_NAME} seenAtMs={seenAt} />
+            <div className="max-w-[85%] text-sm text-zinc-900 dark:text-zinc-100">
+              <MessageMarkdown text={body} />
+            </div>
+            {body.trim() ? <CopyReplyButton text={body} /> : null}
+          </div>
+        );
+      })}
       {showTyping ? (
-        <div className="flex items-start gap-2.5">
-          <AssistantIcon />
-          <div className="rounded-2xl rounded-tl-md bg-zinc-100 px-4 py-2.5 shadow-sm dark:bg-zinc-800">
+        <div className="flex flex-col items-start gap-0">
+          <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+              {ASSISTANT_DISPLAY_NAME}
+            </span>
+            <span aria-hidden> · </span>
+            <span>たった今</span>
+          </p>
+          <div className="rounded-xl rounded-tl-sm bg-zinc-100 px-3 py-2 dark:bg-zinc-800/80">
             <TypingDots />
           </div>
         </div>

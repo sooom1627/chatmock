@@ -25,6 +25,8 @@ export const DEFAULT_LOOP_CONFIG: LoopConfig = {
   exceededMessage: "処理が長くなりすぎたため、回答を完了できませんでした。",
 };
 
+const TRACE_RAW_OUTPUT_MAX_CHARS = 2000;
+
 /** チャット下部「参照」に出すリンクの最大件数（複数回検索で蓄積してもこれ以上は送らない） */
 const MAX_REFERENCE_SOURCES = 5;
 
@@ -157,12 +159,16 @@ export async function executeLoop(params: {
         onTrace?.({ type: "tool_call", round: rounds, toolName: c.name, args: c.arguments });
         const result = await executeToolCall(registry, c, toolContext);
         const durationMs = Date.now() - start;
+        const rawStr =
+          typeof result === "object" && "output" in result
+            ? String((result as { output: unknown }).output)
+            : "{}";
+        const isTruncated = rawStr.length > TRACE_RAW_OUTPUT_MAX_CHARS;
+        const rawOutput = isTruncated
+          ? rawStr.slice(0, TRACE_RAW_OUTPUT_MAX_CHARS)
+          : rawStr;
         try {
-          const out = JSON.parse(
-            typeof result === "object" && "output" in result
-              ? String((result as { output: unknown }).output)
-              : "{}",
-          ) as { hits?: unknown[]; error?: string };
+          const out = JSON.parse(rawStr) as { hits?: unknown[]; error?: string };
           onTrace?.({
             type: "tool_result",
             round: rounds,
@@ -170,9 +176,18 @@ export async function executeLoop(params: {
             hitCount: Array.isArray(out.hits) ? out.hits.length : undefined,
             error: out.error,
             durationMs,
+            rawOutput,
+            truncated: isTruncated || undefined,
           });
         } catch {
-          onTrace?.({ type: "tool_result", round: rounds, toolName: c.name, durationMs });
+          onTrace?.({
+            type: "tool_result",
+            round: rounds,
+            toolName: c.name,
+            durationMs,
+            rawOutput,
+            truncated: isTruncated || undefined,
+          });
         }
         return result;
       }),

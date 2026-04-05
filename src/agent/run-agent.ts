@@ -1,7 +1,7 @@
 import "server-only";
 
 import { buildSystemInstructions } from "./instructions";
-import { TOOL_SCHEMAS, createDefaultRegistry } from "./tools";
+import { TOOL_SCHEMAS, createDefaultRegistry, filterToolSchemas } from "./tools";
 import { loadModelConfig, createClient } from "./model/config";
 import { buildModelInput } from "./types";
 import type { AgentInput, AgentResult } from "./types";
@@ -17,7 +17,13 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
   const config = loadModelConfig();
   const client = createClient(config);
   const registry = createDefaultRegistry();
-  const onTrace = createTracer();
+  const devTracer = createTracer();
+  const onTrace = input.onTrace
+    ? (event: Parameters<typeof devTracer>[0]) => {
+        devTracer(event);
+        input.onTrace!(event);
+      }
+    : devTracer;
 
   const modelInput = buildModelInput(
     input.userMessage,
@@ -25,12 +31,14 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
     config.maxHistoryMessages,
   );
 
+  const toolSchemas = filterToolSchemas(TOOL_SCHEMAS, input.enabledTools);
+
   const result = await executeLoop({
     client,
     modelConfig: config,
     loopConfig: DEFAULT_LOOP_CONFIG,
     registry,
-    toolSchemas: TOOL_SCHEMAS,
+    toolSchemas,
     instructions: buildSystemInstructions(),
     input: modelInput,
     signal: input.signal,

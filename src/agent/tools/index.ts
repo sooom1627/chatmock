@@ -7,15 +7,15 @@ import {
   VERTEX_SEARCH_SCHEMA,
   MISTORE_EVENTS_TOOL_NAME,
   MISTORE_EVENTS_SCHEMA,
-  WEB_SEARCH_TOOL_NAME,
-  WEB_SEARCH_SCHEMA,
+  FETCH_PAGE_TOOL_NAME,
+  FETCH_PAGE_SCHEMA,
 } from "./schemas";
 import { createRegistry } from "./registry";
 import { vertexSearchHandler } from "./vertex-search";
 import { mistoreEventsHandler } from "./mistore-events";
-import { webSearchHandler } from "./web-search";
+import { fetchPageHandler } from "./fetch-page";
 
-export { VERTEX_SEARCH_TOOL_NAME, MISTORE_EVENTS_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from "./schemas";
+export { VERTEX_SEARCH_TOOL_NAME, MISTORE_EVENTS_TOOL_NAME, FETCH_PAGE_TOOL_NAME } from "./schemas";
 export type { ToolRegistry, ToolContext, ToolHandler } from "./registry";
 export { executeToolCall } from "./registry";
 
@@ -23,14 +23,28 @@ export { executeToolCall } from "./registry";
 export const TOOL_SCHEMAS: FunctionTool[] = [
   VERTEX_SEARCH_SCHEMA,
   MISTORE_EVENTS_SCHEMA,
-  WEB_SEARCH_SCHEMA,
+  FETCH_PAGE_SCHEMA,
 ];
+
+/**
+ * 有効ツール名リストでスキーマを絞り込む。
+ * `enabledTools` が undefined または空の場合は全スキーマを返す。
+ */
+export function filterToolSchemas(
+  schemas: FunctionTool[],
+  enabledTools?: string[],
+): FunctionTool[] {
+  if (!enabledTools || enabledTools.length === 0) {
+    return schemas;
+  }
+  return schemas.filter((s) => enabledTools.includes(s.name));
+}
 
 /** デフォルトのツールレジストリ（name → handler の Map）を生成する。 */
 export function createDefaultRegistry() {
   return createRegistry([
     [VERTEX_SEARCH_TOOL_NAME, vertexSearchHandler],
     [MISTORE_EVENTS_TOOL_NAME, mistoreEventsHandler],
-    [WEB_SEARCH_TOOL_NAME, webSearchHandler],
+    [FETCH_PAGE_TOOL_NAME, fetchPageHandler],
   ]);
 }

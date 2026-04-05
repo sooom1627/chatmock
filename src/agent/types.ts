@@ -11,6 +11,10 @@ export type AgentInput = {
   history?: { role: string; content: string }[];
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  /** 有効にするツール名リスト。未指定時は全ツールを使用。 */
+  enabledTools?: string[];
+  /** トレースイベントのコールバック（サーバ側から呼ばれる）。 */
+  onTrace?: (event: import("@/shared/types/trace").TraceEvent) => void;
 };
 
 export type AgentResult = {

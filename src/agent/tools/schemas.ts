@@ -4,7 +4,7 @@ import type { FunctionTool } from "openai/resources/responses/responses";
 
 export const VERTEX_SEARCH_TOOL_NAME = "vertex_search" as const;
 export const MISTORE_EVENTS_TOOL_NAME = "mistore_events" as const;
-export const WEB_SEARCH_TOOL_NAME = "web_search" as const;
+export const FETCH_PAGE_TOOL_NAME = "fetch_page" as const;
 
 /** OpenAI Responses API (`responses.create` の `tools`) 向けの定義。 */
 export const VERTEX_SEARCH_SCHEMA: FunctionTool = {
@@ -41,21 +41,21 @@ export const MISTORE_EVENTS_SCHEMA: FunctionTool = {
   },
 };
 
-export const WEB_SEARCH_SCHEMA: FunctionTool = {
+export const FETCH_PAGE_SCHEMA: FunctionTool = {
   type: "function",
-  name: WEB_SEARCH_TOOL_NAME,
+  name: FETCH_PAGE_TOOL_NAME,
   strict: true,
   description:
-    "特定のURLの詳しい内容（ページ本文）や、ページ内部の情報を直接読み込んで確認する必要がある場合にのみ使用する。一般的な知識やトレンドの回答には使用してはならない。検索によって特定のページを探し、その本文を読み込んで事実確認を行うためのツール。",
+    "指定された URL のページ本文を取得して内容を確認する。vertex_search の結果で得た URL の詳細を確認したい場合や、特定の公式ページの内容を読み込む必要がある場合に使用する。許可ドメイン: isetan.mistore.jp, www.mistore.jp, mi-journey.jp のみ。",
   parameters: {
     type: "object",
     additionalProperties: false,
     properties: {
-      query: {
+      url: {
         type: "string",
-        description: "検索するキーワード・短文（日本語）",
+        description: "取得するページの URL（https://... 形式）",
       },
     },
-    required: ["query"],
+    required: ["url"],
   },
 };

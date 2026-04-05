@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useEffect } from "react";
 
 import { useAutoScroll } from "../hooks/use-auto-scroll";
 import { ChatInput } from "./ChatInput";
@@ -43,7 +43,12 @@ function textFromMessage(message: UIMessage | undefined): string {
     .join("");
 }
 
-export function ChatWindow() {
+type Props = {
+  enabledTools?: string[];
+  onMessagesChange?: (messages: UIMessage[]) => void;
+};
+
+export function ChatWindow({ enabledTools, onMessagesChange }: Props) {
   const [draft, setDraft] = useState("");
   const clientTimeoutMs = useMemo(() => parseClientTimeoutMs(), []);
 
@@ -53,6 +58,16 @@ export function ChatWindow() {
   const [messageSeenAt, setMessageSeenAt] = useState<Map<string, number>>(
     () => new Map(),
   );
+
+  const enabledToolsRef = useRef(enabledTools);
+  useEffect(() => {
+    enabledToolsRef.current = enabledTools;
+  }, [enabledTools]);
+
+  const onMessagesChangeRef = useRef(onMessagesChange);
+  useEffect(() => {
+    onMessagesChangeRef.current = onMessagesChange;
+  });
 
   const { messages, sendMessage, status, error, clearError } = useChat({
     transport: new DefaultChatTransport({
@@ -64,10 +79,25 @@ export function ChatWindow() {
           base != null
             ? AbortSignal.any([base, timeoutSignal])
             : timeoutSignal;
-        return fetch(url, { ...init, signal });
+
+        const bodyObj =
+          init?.body != null
+            ? (JSON.parse(init.body as string) as object)
+            : {};
+        const patchedBody = JSON.stringify({
+          ...bodyObj,
+          ...(enabledToolsRef.current != null
+            ? { enabledTools: enabledToolsRef.current }
+            : {}),
+        });
+        return fetch(url, { ...init, signal, body: patchedBody });
       },
     }),
   });
+
+  useEffect(() => {
+    onMessagesChangeRef.current?.(messages);
+  }, [messages]);
 
   useLayoutEffect(() => {
     const now = Date.now();

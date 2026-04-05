@@ -6,6 +6,7 @@ import {
 import type { UIMessage } from "ai";
 
 import { runAgent } from "@/agent";
+import type { TraceEvent } from "@/shared/types/trace";
 
 import { isUIMessageLike, uiMessagesToAgentInput } from "./parse-ui-messages";
 
@@ -98,6 +99,13 @@ export async function POST(request: Request) {
     );
   }
 
+  const rawEnabledTools = (body as { enabledTools?: unknown }).enabledTools;
+  const enabledTools: string[] | undefined =
+    Array.isArray(rawEnabledTools) &&
+    rawEnabledTools.every((t) => typeof t === "string")
+      ? (rawEnabledTools as string[])
+      : undefined;
+
   const clientMs = parseTimeoutMs(
     "CHAT_CLIENT_TIMEOUT_MS",
     DEFAULT_CLIENT_TIMEOUT_MS,
@@ -122,13 +130,35 @@ export async function POST(request: Request) {
     execute: async ({ writer }) => {
       const textId = generateId();
       let textStarted = false;
+      // SSE keepalive: ツール実行中にデータが流れず接続が切れるのを防ぐ
+      const heartbeat = setInterval(() => {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (writer as any).write({ type: "data-heartbeat" });
+        } catch {
+          /* stream already closed */
+        }
+      }, 10_000);
+
       try {
         writer.write({ type: "start" });
         writer.write({ type: "start-step" });
+
+        const onTrace = (event: TraceEvent) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (writer as any).write({
+            type: "data-trace",
+            id: generateId(),
+            data: event,
+          });
+        };
+
         const { text, sources } = await runAgent({
           userMessage: parsed.userMessage,
           history: parsed.history,
           signal,
+          enabledTools,
+          onTrace,
           onTextDelta: (delta) => {
             if (!textStarted) {
               writer.write({ type: "text-start", id: textId });
@@ -177,6 +207,7 @@ export async function POST(request: Request) {
           writer.write({ type: "error", errorText: USER_FACING_AGENT_ERROR });
         }
       } finally {
+        clearInterval(heartbeat);
         cleanup();
       }
     },

@@ -65,7 +65,7 @@ src/agent/
 | `model/config.ts` | env パース集約・OpenAI client 生成 | `openai` |
 | `tools/schemas.ts` | `vertex_search` / `mistore_events` の FunctionTool 定義 | なし |
 | `tools/vertex-search.ts` | Vertex AI Search の呼び出しと結果正規化 | `src/vertex-ai/search.ts` |
-| `tools/mistore-events.ts` | 公式 `events.json` の取得・開催中フィルタ・正規化・参照ソースマージ | なし（HTTP GET のみ） |
+| `tools/mistore-events.ts` | 公式 `events.json` の取得・開催中フィルタ・正規化（参照欄 `collectedSources` にはマージしない） | なし（HTTP GET のみ） |
 | `tools/registry.ts` | ToolHandler 型・ToolRegistry・executeToolCall | なし |
 | `tools/index.ts` | `TOOL_SCHEMAS`・`createDefaultRegistry` の公開 | `schemas`, `registry`, 各ハンドラ |
 | `instructions/index.ts` | 9 セクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export | `instructions/*.ts` |

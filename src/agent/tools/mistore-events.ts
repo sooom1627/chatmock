@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { NormalizedSearchHit } from "@/vertex-ai/types";
 import type { ToolHandler } from "./registry";
 
 const EVENTS_URL =
@@ -138,31 +137,6 @@ function extractEventArray(body: unknown): unknown[] {
   return [];
 }
 
-function mergeEventSourcesInto(
-  collected: NormalizedSearchHit[],
-  events: NormalizedMistoreEvent[],
-): void {
-  const seen = new Set(collected.map((h) => h.url));
-  for (const ev of events) {
-    const url = typeof ev.url === "string" ? ev.url.trim() : "";
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    const parts: string[] = [];
-    if (ev.floor) parts.push(ev.floor);
-    if (ev.startDate || ev.endDate) {
-      parts.push(
-        [ev.startDate, ev.endDate].filter(Boolean).join(" 〜 "),
-      );
-    }
-    if (ev.description) parts.push(ev.description);
-    const snippet = truncateUtf16(
-      parts.filter(Boolean).join(" · ") || ev.title,
-      MAX_DESCRIPTION_CHARS,
-    );
-    collected.push({ title: ev.title, url, snippet });
-  }
-}
-
 /**
  * 公式 events.json を取得し、開催中（schedule=on かつ現在時刻が期間内）のイベントのみ正規化する。
  */
@@ -214,9 +188,11 @@ export async function fetchAndNormalizeCurrentEvents(): Promise<
  * `mistore_events` ツールの実行ハンドラ。
  */
 export const mistoreEventsHandler: ToolHandler = async (call, context) => {
+  void context;
   try {
     const events = await fetchAndNormalizeCurrentEvents();
-    mergeEventSourcesInto(context.collectedSources, events);
+    // 開催中イベントをすべて参照欄に載せると無関係 URL が並ぶため、collectedSources にはマージしない。
+    // ツール出力の events はモデルが回答に利用する。公式 URL が必要なら vertex_search で補う。
     if (process.env.NODE_ENV === "development") {
       console.log("[tools/mistore-events]", {
         eventCount: events.length,

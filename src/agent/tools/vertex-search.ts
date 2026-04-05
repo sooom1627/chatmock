@@ -4,6 +4,38 @@ import { searchSupportDocs } from "@/vertex-ai/search";
 import type { NormalizedSearchHit } from "@/vertex-ai/types";
 import type { ToolHandler } from "./registry";
 
+/**
+ * 1 回の vertex_search でチャット「参照」欄へマージする件数上限。
+ * LLM へのツール出力は {@link searchSupportDocs} の全ヒットのままとし、UI 用ソースだけ絞る。
+ */
+const MAX_REFERENCE_HITS_PER_VERTEX_CALL = 3;
+
+function hitsForReferenceStrip(hits: NormalizedSearchHit[]): NormalizedSearchHit[] {
+  if (hits.length === 0) return hits;
+  const ordered = hitsSomeScore(hits) ? sortByScoreDesc(hits) : hits;
+  return ordered.slice(0, MAX_REFERENCE_HITS_PER_VERTEX_CALL);
+}
+
+function hitsSomeScore(hits: NormalizedSearchHit[]): boolean {
+  return hits.some(
+    (h) => typeof h.score === "number" && !Number.isNaN(h.score),
+  );
+}
+
+function sortByScoreDesc(hits: NormalizedSearchHit[]): NormalizedSearchHit[] {
+  return [...hits].sort((a, b) => {
+    const sa =
+      typeof a.score === "number" && !Number.isNaN(a.score)
+        ? a.score
+        : Number.NEGATIVE_INFINITY;
+    const sb =
+      typeof b.score === "number" && !Number.isNaN(b.score)
+        ? b.score
+        : Number.NEGATIVE_INFINITY;
+    return sb - sa;
+  });
+}
+
 function mergeSearchHitsInto(
   collected: NormalizedSearchHit[],
   hits: NormalizedSearchHit[],
@@ -51,7 +83,10 @@ export const vertexSearchHandler: ToolHandler = async (call, context) => {
 
   try {
     const hits = await searchSupportDocs({ query });
-    mergeSearchHitsInto(context.collectedSources, hits);
+    mergeSearchHitsInto(
+      context.collectedSources,
+      hitsForReferenceStrip(hits),
+    );
     if (process.env.NODE_ENV === "development") {
       console.log("[tools/vertex-search] hits", { query, hitCount: hits.length, hits });
     }

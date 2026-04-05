@@ -17,7 +17,7 @@
 | E03 | [`epics/03-agent-core`](./epics/03-agent-core/) | instructions と単一ツール定義 |
 | E04 | [`epics/04-vertex-server`](./epics/04-vertex-server/) | Google 認証と Vertex AI Search 呼び出し |
 | E05 | [`epics/05-api-chat`](./epics/05-api-chat/) | `/api/chat` のオーケストレーション |
-| E06 | [`epics/06-delivery-milestones`](./epics/06-delivery-milestones/) | 段階的マイルストーンと仕上げ |
+| E06 | [`epics/06-delivery-milestones`](./epics/06-delivery-milestones/) | 段階的マイルストーンと仕上げ（**Vertex ダミー経路は採用しない**・[`epic.md`](./epics/06-delivery-milestones/epic.md)） |
 
 ## プロジェクトルートについて
 

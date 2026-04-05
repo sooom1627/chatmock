@@ -180,7 +180,7 @@ built-in web search、ローカル FAQ ストア、observability、evaluation、
 
 1. 依存は `package.json` 参照（`openai`, `ai`, `@ai-sdk/react`, `@ai-sdk/openai`, `google-auth-library`, `@google-cloud/discoveryengine` 等）。
 2. UI はスクラム E02 / E06 に従い、`ChatWindow` / `ChatInput` / `MessageList` を優先。
-3. マイルストーン順（M1→M5）で `/api/chat`、OpenAI、ダミー tool、Vertex 実装、履歴・エラー仕上げ。
+3. マイルストーン順（E06: M1→M3→M4→M5）で `/api/chat`、OpenAI、**実 Vertex** による `vertex_search`、履歴・エラー仕上げ（ダミー Vertex は採用しない。詳細は [`story-m2-dummy-vertex-tool.md`](./scrum/epics/06-delivery-milestones/story-m2-dummy-vertex-tool.md)）。
 
 実装済みフェーズはスキップ。
 

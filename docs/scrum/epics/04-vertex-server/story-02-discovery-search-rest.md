@@ -6,7 +6,7 @@
 
 ## ストーリー（ユーザー価値）
 
-`vertex_search` 実装が **実 API（または契約と同一のダミー）**から検索し、エージェントに渡せる **title / url / snippet / score** 配列を返す。
+`vertex_search` 実装が **Discovery Engine 実 API** から検索し、エージェントに渡せる **title / url / snippet / score** 配列を返す（検索層のダミー分岐は採用しない。E06-M2 参照）。
 
 ## 受け入れ基準
 

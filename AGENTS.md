@@ -143,10 +143,10 @@ src/
 |----|------|
 | M1 | `useChat` + `/api/chat` ダミー SSE |
 | M2 | OpenAI streaming（ツールなし） |
-| M3 | `vertex_search` ダミー応答で tool ループ検証 |
-| M4 | Vertex 実呼び出し + 正規化 |
-| M5 | instructions / パラメータ調整 |
-| M6 | 直近 N ターンの履歴 |
+| M3 | `vertex_search`：tool ループ + Discovery Engine 実呼び出し + 正規化（**検索のダミー分岐は採用しない**。`docs/scrum/.../story-m2-dummy-vertex-tool.md`） |
+| M4 | instructions / パラメータ調整 |
+| M5 | 直近 N ターンの履歴 |
+| M6 | UI・エラー・SSE 本格化（E06-M5 相当） |
 
 ---
 

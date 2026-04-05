@@ -13,16 +13,18 @@
 | ID | ファイル | 概要 |
 |----|----------|------|
 | E06-M1 | [`story-m1-llm-only.md`](./story-m1-llm-only.md) | LLM だけで返答 |
-| E06-M2 | [`story-m2-dummy-vertex-tool.md`](./story-m2-dummy-vertex-tool.md) | ダミーツール |
-| E06-M3 | [`story-m3-real-vertex.md`](./story-m3-real-vertex.md) | 本物の Vertex AI Search |
+| E06-M2 | [`story-m2-dummy-vertex-tool.md`](./story-m2-dummy-vertex-tool.md) | ~~ダミーツール~~ **採用しない**（参照用ストーリー） |
+| E06-M3 | [`story-m3-real-vertex.md`](./story-m3-real-vertex.md) | 本物の Vertex AI Search（tool ループ検証はここで実施） |
 | E06-M4 | [`story-m4-conversation-history.md`](./story-m4-conversation-history.md) | 直近数ターンの履歴 |
 | E06-M5 | [`story-m5-ui-and-errors.md`](./story-m5-ui-and-errors.md) | UI・エラーハンドリング仕上げ |
 
 ## 依存関係（推奨）
 
 ```text
-M1 → M2 → M3 → M4 → M5
+M1 → M3 → M4 → M5
 ```
+
+（M2 ダミーはスコープ外。M1 の次は実 Vertex で tool 検証。）
 
 ## 関連
 

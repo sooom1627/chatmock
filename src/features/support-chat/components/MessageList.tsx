@@ -202,10 +202,22 @@ export function MessageList({
   showTyping,
   messageSeenAt,
 }: Props) {
+  /** `useChat` が先に空の assistant を積む間、`showTyping` 用の TypingDots と二重表示になるのを防ぐ */
+  const listMessages = showTyping
+    ? messages.filter((m) => {
+        if (m.role !== "assistant") {
+          return true;
+        }
+        const body = textFromMessage(m);
+        const sources = sourceUrlPartsFromMessage(m);
+        return body.trim() !== "" || sources.length > 0;
+      })
+    : messages;
+
   return (
     <div className="flex flex-col gap-6">
       {messages.length > 0 ? <TodaySeparator /> : null}
-      {messages.map((m) => {
+      {listMessages.map((m) => {
         const seenAt = messageSeenAt.get(m.id) ?? 0;
         if (m.role === "user") {
           return (

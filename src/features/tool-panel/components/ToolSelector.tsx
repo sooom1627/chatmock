@@ -72,10 +72,17 @@ export function ToolSelector({
   searchVariance,
   onSearchVarianceChange,
 }: Props) {
-  const [expandedTool, setExpandedTool] = useState<string | null>(null);
+  const [expandedTools, setExpandedTools] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const toggleAccordion = (name: string) => {
-    setExpandedTool((prev) => (prev === name ? null : name));
+    setExpandedTools((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   };
 
   return (
@@ -92,7 +99,7 @@ export function ToolSelector({
       <ul className="flex flex-col gap-2 p-3" role="list">
         {TOOLS.map((tool) => {
           const enabled = enabledTools.includes(tool.name);
-          const expanded = expandedTool === tool.name;
+          const expanded = expandedTools.has(tool.name);
           const varianceKey: keyof SearchVarianceFlags | null =
             tool.name === "mistore_events"
               ? "mistoreEvents"

@@ -21,7 +21,7 @@ export function AgentDashboard() {
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
-      <div className="w-[240px] shrink-0">
+      <div className="w-[280px] shrink-0">
         <ToolSelector enabledTools={enabledTools} onToggle={handleToggle} />
       </div>
 
@@ -32,7 +32,7 @@ export function AgentDashboard() {
         />
       </div>
 
-      <div className="w-[300px] shrink-0">
+      <div className="w-[360px] shrink-0">
         <TraceLog messages={messages} />
       </div>
     </div>

@@ -26,4 +26,17 @@ const SECTIONS = [
   PROHIBITIONS,
 ] as const;
 
-export const SYSTEM_INSTRUCTIONS = SECTIONS.join("\n\n---\n\n");
+const STATIC_INSTRUCTIONS = SECTIONS.join("\n\n---\n\n");
+
+/**
+ * システム指示全文。先頭に「本日の日付」を注入する（過去イベント等の時系列判断用）。
+ */
+export function buildSystemInstructions(): string {
+  const today = new Date().toLocaleDateString("ja-JP", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const dateSection = `本日の日付: ${today}`;
+  return [dateSection, STATIC_INSTRUCTIONS].join("\n\n---\n\n");
+}

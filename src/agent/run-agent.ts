@@ -1,6 +1,6 @@
 import "server-only";
 
-import { SYSTEM_INSTRUCTIONS } from "./instructions";
+import { buildSystemInstructions } from "./instructions";
 import { TOOL_SCHEMAS, createDefaultRegistry } from "./tools";
 import { loadModelConfig, createClient } from "./model/config";
 import { buildModelInput } from "./types";
@@ -31,7 +31,7 @@ export async function runAgent(input: AgentInput): Promise<AgentResult> {
     loopConfig: DEFAULT_LOOP_CONFIG,
     registry,
     toolSchemas: TOOL_SCHEMAS,
-    instructions: SYSTEM_INSTRUCTIONS,
+    instructions: buildSystemInstructions(),
     input: modelInput,
     signal: input.signal,
     onTextDelta: input.onTextDelta,

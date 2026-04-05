@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       try {
         writer.write({ type: "start" });
         writer.write({ type: "start-step" });
-        const { text } = await runAgent({
+        const { text, sources } = await runAgent({
           userMessage: parsed.userMessage,
           history: parsed.history,
           signal,
@@ -138,7 +138,9 @@ export async function POST(request: Request) {
           },
         });
         if (process.env.NODE_ENV === "development") {
-          console.log("[api/chat] ← reply length", text.length);
+          console.log("[api/chat] ← reply length", text.length, {
+            sourceCount: sources.length,
+          });
         }
         if (!textStarted && text) {
           writer.write({ type: "text-start", id: textId });
@@ -147,6 +149,22 @@ export async function POST(request: Request) {
         }
         if (textStarted) {
           writer.write({ type: "text-end", id: textId });
+        }
+        for (const src of sources) {
+          const url = typeof src.url === "string" ? src.url.trim() : "";
+          if (!url) {
+            continue;
+          }
+          const title =
+            typeof src.title === "string" && src.title.trim()
+              ? src.title.trim()
+              : undefined;
+          writer.write({
+            type: "source-url",
+            sourceId: url,
+            url,
+            ...(title != null ? { title } : {}),
+          });
         }
         writer.write({ type: "finish-step" });
         writer.write({ type: "finish", finishReason: "stop" });

@@ -1,9 +1,10 @@
 "use client";
 
-import type { UIMessage } from "ai";
+import type { SourceUrlUIPart, UIMessage } from "ai";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { MessageMarkdown } from "./MessageMarkdown";
+import { SourceList } from "./SourceList";
 
 const ASSISTANT_DISPLAY_NAME = "サポート";
 const USER_DISPLAY_NAME = "私";
@@ -101,6 +102,12 @@ function textFromMessage(message: UIMessage): string {
     )
     .map((p) => p.text)
     .join("");
+}
+
+function sourceUrlPartsFromMessage(message: UIMessage): SourceUrlUIPart[] {
+  return message.parts.filter(
+    (p): p is SourceUrlUIPart => p.type === "source-url",
+  );
 }
 
 function MetaLine({
@@ -213,11 +220,13 @@ export function MessageList({
           );
         }
         const body = textFromMessage(m);
+        const sources = sourceUrlPartsFromMessage(m);
         return (
           <div key={m.id} className="flex flex-col items-start gap-0">
             <MetaLine name={ASSISTANT_DISPLAY_NAME} seenAtMs={seenAt} />
             <div className="max-w-[85%] text-sm text-zinc-900 dark:text-zinc-100">
               <MessageMarkdown text={body} />
+              <SourceList sources={sources} />
             </div>
             {body.trim() ? <CopyReplyButton text={body} /> : null}
           </div>

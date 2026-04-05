@@ -95,6 +95,7 @@ src/
 | `GOOGLE_CLOUD_PROJECT` | GCP プロジェクト |
 | `GOOGLE_CLOUD_LOCATION` | 例: `global` |
 | `VERTEX_ENGINE_ID` | Vertex AI Search のエンジン ID（実装は `…/engines/{id}/servingConfigs/…` パス。dataStores のみの構成は `search.ts` の組み立て要変更） |
+| `CHAT_HISTORY_MAX_MESSAGES` | 会話履歴として Responses API に渡すメッセージ数上限（user/assistant 合算、末尾から切り詰め）。未設定または無効値時は `run-agent.ts` 内の既定（30） |
 | `GOOGLE_APPLICATION_CREDENTIALS` | ローカル等での SA JSON パス |
 
 `.env.local` はコミットしない。
@@ -144,8 +145,8 @@ src/
 | M1 | `useChat` + `/api/chat` ダミー SSE |
 | M2 | OpenAI streaming（ツールなし） |
 | M3 | `vertex_search`：tool ループ + Discovery Engine 実呼び出し + 正規化（**検索のダミー分岐は採用しない**。`docs/scrum/.../story-m2-dummy-vertex-tool.md`） |
-| M4 | instructions / パラメータ調整 |
-| M5 | 直近 N ターンの履歴 |
+| M4 | 直近 N ターンの履歴（`/api/chat` の `history`、`run-agent` の `ResponseInput`、`CHAT_HISTORY_MAX_MESSAGES`） |
+| M5 | instructions / パラメータ調整 |
 | M6 | UI・エラー・SSE 本格化（E06-M5 相当） |
 
 ---

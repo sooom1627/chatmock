@@ -25,8 +25,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "message is required" }, { status: 400 });
   }
 
-  void body.history;
-
   if (process.env.NODE_ENV === "development") {
     console.log("[api/chat] → runAgent", {
       message,
@@ -35,7 +33,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { text } = await runAgent({ userMessage: message });
+    const { text } = await runAgent({
+      userMessage: message,
+      history: body.history,
+    });
     if (process.env.NODE_ENV === "development") {
       console.log("[api/chat] ← reply", text);
     }

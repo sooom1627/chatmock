@@ -14,6 +14,8 @@ import { searchSupportDocs } from "@/vertex-ai/search";
 
 const MAX_TOOL_ROUNDS = 8;
 
+const DEFAULT_CHAT_HISTORY_MAX_MESSAGES = 30;
+
 const logVertexDev =
   process.env.NODE_ENV === "development"
     ? (label: string, data: unknown) => {
@@ -25,6 +27,78 @@ function isFunctionToolCall(
   item: ResponseOutputItem,
 ): item is ResponseFunctionToolCall {
   return item.type === "function_call";
+}
+
+function parseMaxHistoryMessages(): number {
+  const raw = process.env.CHAT_HISTORY_MAX_MESSAGES;
+  if (raw === undefined || raw === "") {
+    return DEFAULT_CHAT_HISTORY_MAX_MESSAGES;
+  }
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1) {
+    return DEFAULT_CHAT_HISTORY_MAX_MESSAGES;
+  }
+  return n;
+}
+
+type ChatHistoryRole = "user" | "assistant";
+
+function sanitizeHistory(
+  history: { role: string; content: string }[] | undefined,
+): { role: ChatHistoryRole; content: string }[] {
+  if (!history?.length) {
+    return [];
+  }
+  const out: { role: ChatHistoryRole; content: string }[] = [];
+  for (const item of history) {
+    if (item.role !== "user" && item.role !== "assistant") {
+      continue;
+    }
+    if (typeof item.content !== "string") {
+      continue;
+    }
+    const content = item.content.trim();
+    if (!content) {
+      continue;
+    }
+    out.push({ role: item.role, content });
+  }
+  return out;
+}
+
+/**
+ * 最新ユーザー発話は `userMessage` を正とし、Responses API 向け入力配列を組み立てる。
+ */
+function buildModelInput(
+  userMessage: string,
+  history: { role: string; content: string }[] | undefined,
+): ResponseInput {
+  const max = parseMaxHistoryMessages();
+  const sanitized = sanitizeHistory(history);
+  const canonical = userMessage.trim();
+
+  let items: { role: ChatHistoryRole; content: string }[];
+  if (sanitized.length === 0) {
+    items = [{ role: "user", content: canonical }];
+  } else {
+    const last = sanitized[sanitized.length - 1];
+    if (last.role === "user") {
+      items = [
+        ...sanitized.slice(0, -1),
+        { role: "user", content: canonical },
+      ];
+    } else {
+      items = [...sanitized, { role: "user", content: canonical }];
+    }
+  }
+
+  const sliced = items.length > max ? items.slice(-max) : items;
+
+  if (process.env.NODE_ENV === "development") {
+    console.log("[run-agent] model input messages", sliced.length);
+  }
+
+  return sliced;
 }
 
 function assertResponseHealthy(response: Response): void {
@@ -128,7 +202,10 @@ async function toolOutputForCall(
 /**
  * OpenAI Responses API + `vertex_search` の tool ループ。最終テキストを返す。
  */
-export async function runAgent(input: { userMessage: string }): Promise<{
+export async function runAgent(input: {
+  userMessage: string;
+  history?: { role: string; content: string }[];
+}): Promise<{
   text: string;
 }> {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -142,11 +219,13 @@ export async function runAgent(input: { userMessage: string }): Promise<{
 
   const client = new OpenAI({ apiKey });
 
+  const modelInput = buildModelInput(input.userMessage, input.history);
+
   let response = await client.responses.create({
     model,
     instructions: SYSTEM_INSTRUCTIONS,
     tools: TOOLS,
-    input: input.userMessage,
+    input: modelInput,
   });
 
   let rounds = 0;

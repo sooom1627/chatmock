@@ -2,7 +2,7 @@ import type { ChatMessage } from "../types/chat-message";
 
 export type PostChatPayload = {
   message: string;
-  /** M4 以降: 直近ターンを載せる */
+  /** 直近ターン（サーバで `run-agent` に引き渡し）。省略時は当ターンのみ */
   history?: Pick<ChatMessage, "role" | "content">[];
 };
 

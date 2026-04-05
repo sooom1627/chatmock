@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 type ToolMeta = {
   name: string;
   label: string;
@@ -90,6 +92,16 @@ export function ToolSelector({ enabledTools, onToggle }: Props) {
           );
         })}
       </ul>
+      {process.env.NODE_ENV === "development" ? (
+        <div className="shrink-0 border-t border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
+          <Link
+            href="/dev/diagrams"
+            className="text-[11px] font-medium text-sky-700 underline-offset-2 hover:text-sky-600 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
+          >
+            エージェント構成図を開く
+          </Link>
+        </div>
+      ) : null}
       <div className="mt-auto shrink-0 border-t border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
           {enabledTools.length} / {TOOLS.length} 有効

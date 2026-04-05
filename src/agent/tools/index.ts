@@ -27,12 +27,16 @@ export {
 export type { ToolRegistry, ToolContext, ToolHandler } from "./registry";
 export { executeToolCall } from "./registry";
 
-/** OpenAI Responses API に渡すツールスキーマ一覧。 */
+/**
+ * OpenAI Responses API に渡すツールスキーマ一覧。
+ * mistore_events / shinjuku_brand を先に並べ、専用ツールが vertex_search より先に
+ * 列挙されるようにしている（モデルの選択バイアス軽減のため）。
+ */
 export const TOOL_SCHEMAS: FunctionTool[] = [
-  VERTEX_SEARCH_SCHEMA,
   MISTORE_EVENTS_SCHEMA,
-  FETCH_PAGE_SCHEMA,
   SHINJUKU_BRAND_SCHEMA,
+  VERTEX_SEARCH_SCHEMA,
+  FETCH_PAGE_SCHEMA,
 ];
 
 /**

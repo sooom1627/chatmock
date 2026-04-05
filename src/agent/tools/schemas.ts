@@ -33,12 +33,18 @@ export const MISTORE_EVENTS_SCHEMA: FunctionTool = {
   name: MISTORE_EVENTS_TOOL_NAME,
   strict: true,
   description:
-    "伊勢丹新宿店で現在開催中のイベント・催事の一覧を取得する。開催フロア・期間・タイトルを含む。イベントの有無・フロア・日程を答える場合は必ずこのツールを使う。",
+    "伊勢丹新宿店で現在開催中のイベント・催事の一覧を取得する。開催フロア・期間・タイトルを含む。イベントの有無・フロア・日程を答える場合は必ずこのツールを使う。絞り込みは query にキーワードを渡す（表記揺れはサーバ側で緩く正規化して部分一致）。開催中の全件が欲しいときは query に空文字列 \"\" を渡す（strict スキーマの都合で省略不可）。",
   parameters: {
     type: "object",
     additionalProperties: false,
-    properties: {},
-    required: [],
+    properties: {
+      query: {
+        type: "string",
+        description:
+          "タイトル・フロア・説明に対するざっくりしたキーワード（日本語）。開催中の一覧をすべて返させるときは空文字列 \"\"",
+      },
+    },
+    required: ["query"],
   },
 };
 

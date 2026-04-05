@@ -1,334 +1,289 @@
 # Agent 設計ドキュメント
 
-本ドキュメントは `src/agent/` 配下のエージェント設計を記述する。
-プロジェクト全体のアーキテクチャは [`AGENTS.md`](../../AGENTS.md) を参照。
+`src/agent/` 配下のエージェント層の設計を記す。プロジェクト全体の境界・スタックは [`AGENTS.md`](../../AGENTS.md) を参照。
 
 ---
 
-## 1. 概要
+## 1. 設計思想
 
-伊勢丹新宿店の問い合わせ対応チャットボットのバックエンドエージェント。
-**OpenAI 公式フレームワーク（Model / Tools / Instructions+Guardrails）** に準拠した
-単一エージェント + ツールループ構成で、社内ドキュメント検索（Vertex AI Search）、
-公式イベント一覧（`mistore_events` → mistore `events.json`）、および必要時のページ本文取得（`fetch_page` → 指定 URL の本文取得）を組み合わせる。
-Guardrails は OpenAI Agents SDK の 3 型（Input / Output / Tool）パターンを採用し、
-Observability は trace-first 方式で構造化ログを出力する。
+### 目的
 
-### 設計原則
+伊勢丹新宿店向けサポートチャットの **サーバ側エージェント**。OpenAI **Responses API**（`responses.stream`）と **function / tool calling** で、社内ドキュメント検索・公式データ・必要時のページ取得を組み合わせ、**チャット内で事実に基づく回答**を組み立てる。
 
-- **OpenAI フレームワーク準拠**: Model / Tools / Instructions+Guardrails を明示的に分離する
-- **チャット完結**: Web ページへの誘導ではなく、チャット内で質問を解決する
-- **事実ベース**: 回答は検索結果に基づき、推測・ハルシネーションを排除する
-- **Guardrails**: ルールベースの出力検証でプロンプトだけに依存しない安全性を確保する
+### 原則
+
+- **責務の分離**: Model（設定・クライアント）/ Tools（スキーマ・レジストリ・ハンドラ）/ Instructions（システム指示の組み立て）/ Guardrails（出力検査）をファイル単位で分離し、ルートハンドラにドメインロジックを書かない。
+- **単一デプロイ・単一プロセス**: Vertex AI Search・公式 JSON・CSV・`fetch` はいずれも同一 Next.js サーバ内のツールから呼ぶ（専用中継サービスを増やさない）。`AGENTS.md` の不変条件と一致させる。
+- **事実優先・ハルシネーション抑制**: 回答の根拠はツール出力と許可ドメイン内の一次情報に寄せ、推測で埋めない方針を Instructions で固定する。
+- **正常系としての「該当なし」**: 検索 0 件・イベント 0 件・ブランド 0 件はエラーではなく、モデルがユーザー向けに「見つからない」「催事なし」等と述べる。
+- **ガードレールは補助線**: 出力ガードレールは現フェーズ **ログ + トレースのみ**（レスポンスはブロックしない）。プロンプト以外の最低限の安全网として機能させる。
+
+### OpenAI コンポーネントとの対応（概念的）
+
+| 概念 | 実装の所在 |
+|------|-----------|
+| Model | `model/config.ts`（環境変数・`OpenAI` クライアント） |
+| Tools | `tools/schemas.ts`、各 `tools/*.ts` ハンドラ、`tools/registry.ts` |
+| Instructions | `instructions/*.ts` → `buildSystemInstructions()` |
+| Guardrails | `guardrails/`（現状は Output のみ実装） |
 
 ---
 
-## 2. ディレクトリ構成
+## 2. 設計概要
 
+### ランタイム上の位置
+
+```text
+Browser (support-chat, useChat)
+  → POST /api/chat（UI メッセージ SSE）
+  → runAgent（本ドキュメントのエントリ）
+  → executeLoop（Responses API ストリーム + ツールループ）
+  → 各ツール（vertex_search / mistore_events / fetch_page / shinjuku_brand）
 ```
+
+- **ストリーミング**: `onTextDelta` でテキストデルタを route 経由で SSE へ流す。ツール実行中は接続維持のため API 側で heartbeat を送る（`route.ts`）。
+- **参照リンク**: `ToolContext.collectedSources` に積んだ `NormalizedSearchHit[]` をループ終了時に丸める。**チャット下部「参照」は最大 5 件**（`loop.ts` の `MAX_REFERENCE_SOURCES`）。
+- **ツールの絞り込み**: `AgentInput.enabledTools` が渡された場合、`filterToolSchemas` で OpenAI に渡す `tools` だけを制限する（UI のツール切り替えと連動）。
+
+### 図表（draw.io）
+
+フローチャート・シーケンス相当の**図式**は Mermaid ではなく、draw.io / diagrams.net 用 XML として別ファイルに置いている（Cursor や GitHub のプレビューに依存しない）。
+
+| ファイル | [`diagrams/agent-architecture.drawio`](./diagrams/agent-architecture.drawio) |
+|----------|-------------------------------------------------------------------------------|
+| 開き方 | VS Code / Cursor の [Draw.io Integration](https://marketplace.visualstudio.com/items?itemName=hediet.vscode-drawio)、[diagrams.net](https://app.diagrams.net/) へ「デバイスから開く」、など |
+
+**可視化**
+
+1. **ブラウザ（開発時）**: `pnpm diagrams:export` で `public/diagrams/export/*.svg` を生成し、`pnpm dev` 起動後に **`/dev/diagrams`** を開く（本番では 404）。
+2. **エディタ**: `.vscode/extensions.json` が推奨する **Draw.io Integration** で `.drawio` を開くとその場でプレビュー・編集できる。
+3. **SVG の再生成**: ルートで `pnpm diagrams:export`。**draw.io デスクトップ**の CLI（環境変数 **`DRAWIO`**、PATH の `drawio`、または macOS 標準パス）で 4 シートをページ 0〜3 として `01-orchestration.svg` … `04-loop-summary.svg` に出力する。Docker 派は [rlespinasse/drawio-export](https://github.com/rlespinasse/drawio-export) 等で同等の SVG を `public/diagrams/export/` に置けばよい。
+
+シート名（タブ）と内容:
+
+| シート | 内容 |
+|--------|------|
+| **01 オーケストレーション詳細** | `executeLoop`：ストリーム → `function_call` 有無 → 並列ツール実行 → `maxRounds` → `previous_response_id` で再ストリーム |
+| **02 ツールの使い分け** | 質問の意図と第一候補ツール（`instructions/search-guidelines.ts` の目安を図示。配置は編集可） |
+| **03 HTTP〜ツール実行（概略）** | `api/chat` → `runAgent` → `executeLoop` → Registry と各バックエンド → SSE |
+| **04 ツールループ要約** | `buildModelInput` からの短いループ（§3.4 の要約と同旨） |
+
+### 4 本のツール（不変条件）
+
+| 名前 | 役割 |
+|------|------|
+| `vertex_search` | Vertex AI Search 経由で社内ドキュメント検索。ヒットはモデルへ全件渡しつつ、参照欄には **呼び出しあたりスコア順最大 3 件**（`vertex-search.ts`）を URL 重複なくマージ。 |
+| `mistore_events` | 公式 `events.json` を `@/features/mistore-events/server` 経由で取得・正規化。`query` は strict 都合で必須。**空文字列で開催中全件**、非空で部分一致絞り込み。**`collectedSources` にはマージしない**（参照欄がイベント URL で溢れるのを防ぐ）。 |
+| `fetch_page` | 許可ドメインのみ URL の本文を取得。参照用メタデータを `NormalizedSearchHit` 形で `collectedSources` にマージ。 |
+| `shinjuku_brand` | 店頭ブランド CSV を `@/features/shinjuku-brand/server` で検索。**1 件以上ヒット時**、館・階に応じた **フロアガイド URL** を URL 単位で重複除去して `collectedSources` にマージ。モデルには `locations`（と任意で `truncated`）を JSON で返す。 |
+
+### データフロー（一文）
+
+ユーザー発話と履歴を `buildModelInput` で **Responses API 向け `ResponseInput`** にし、各ラウンドでモデルが `function_call` を返せば `executeToolCall` でハンドラを実行 → `function_call_output` を **`previous_response_id` 継続**のストリームに渡す、を最大 `maxRounds` 回まで繰り返す。
+
+### オーケストレーション（ツールループの実装）
+
+`executeLoop`（`loop.ts`）の制御構造。**同一の会話ターン内**で「モデルがツールを要求する → サーバが実行 → またモデル」が繰り返される。並列の `function_call` が複数あれば、**同じラウンド内で** `executeToolCall` を並列実行し、まとめて次の `streamResponseRound` に渡す。
+
+**図**: [図表（draw.io）](#図表drawio)のシート「**01 オーケストレーション詳細**」。
+
+**補足**
+
+- 初回の `input` はユーザーメッセージ列のみ。2 ラウンド目以降の `input` は **直前レスポンスに紐づくツール出力アイテムの並び**（OpenAI の `function_call_output` 形式）。
+- `onTextDelta` は各 `streamResponseRound` でストリームイベントから呼ばれ、route が SSE の本文チャンクに繋ぐ。
+- ループ終了後に `runOutputGuardrails`（`run-agent.ts`）が **本文に対してのみ**走る（ツール出力自体は対象外）。
+
+### ツールの使い分け（モデル／Instructions の目安）
+
+**いつどのツールを選ぶか**の読み替え用。**図**は [図表（draw.io）](#図表drawio)のシート「**02 ツールの使い分け**」。厳密な分岐は `instructions/search-guidelines.ts` と各ツールの `description`（`tools/schemas.ts`）が正本。**複数必要な質問では連続・並列の tool ラウンドで組み合わせる**（例: 催事と施設案内の両方）。
+
+| ざっくりした質問の型 | 第一候補ツール | コメント |
+|----------------------|----------------|----------|
+| いまの催事・イベント | `mistore_events` | `query` は strict のため必須（全件は `""`） |
+| ○○ブランドはどこ | `shinjuku_brand` | 0 件なら表記変更で再呼び出し。規約・一般案内は `vertex_search` |
+| 営業時間・免税・授乳室など | `vertex_search` | ブランド「棚場」以外の施設・サービス |
+| 検索結果ページを読みたい | `fetch_page` | キーワード検索はしない。許可ドメインのみ |
+| 専用ツールが空振り | `vertex_search` → 再試行 | Instructions の「専用ツールが空振り・使えないとき」 |
+
+---
+
+## 3. 詳細
+
+### 3.1 ディレクトリ構成
+
+```text
 src/agent/
 ├── model/
-│   └── config.ts               # [Model] env 集約・OpenAI client 生成
+│   └── config.ts              # Model: env・ModelConfig・OpenAI client
 ├── tools/
-│   ├── schemas.ts              # [Tools] vertex_search / mistore_events / fetch_page の JSON Schema
-│   ├── vertex-search.ts        # [Tools] vertex_search の実行ハンドラ
-│   ├── mistore-events.ts       # [Tools] mistore_events（公式 events.json 取得・正規化）
-│   ├── fetch-page.ts           # [Tools] fetch_page（指定 URL のページ本文取得）
-│   ├── registry.ts             # [Tools] name → handler の Map + executeToolCall
-│   └── index.ts                # [Tools] 公開 API・createDefaultRegistry
+│   ├── schemas.ts             # 4 ツールの FunctionTool（strict JSON Schema）
+│   ├── vertex-search.ts
+│   ├── mistore-events.ts
+│   ├── fetch-page.ts
+│   ├── shinjuku-brand.ts
+│   ├── registry.ts             # ToolRegistry・executeToolCall・ToolContext
+│   └── index.ts                # TOOL_SCHEMAS・filterToolSchemas・createDefaultRegistry
 ├── guardrails/
-│   ├── types.ts                # [Guardrails] Input/Output/Tool 3 型定義
-│   ├── output.ts               # [Guardrails] URL ドメイン・内部リーク検知
-│   └── index.ts                # [Guardrails] runOutputGuardrails・デフォルトセット
-├── instructions/               # [Instructions] システムプロンプト（9 セクション + index.ts で結合）
-├── loop.ts                     # [Orchestration] ツールループ実行
-├── observability.ts            # [Observability] 構造化トレースイベント
-├── types.ts                    # 共通型 (AgentInput, AgentResult, buildModelInput)
-├── run-agent.ts                # エントリポイント（薄いファサード）
-└── index.ts                    # 公開 API (runAgent のみ)
+│   ├── types.ts
+│   ├── output.ts               # url_domain_restriction・internal_leak_detection
+│   └── index.ts                # runOutputGuardrails・DEFAULT_OUTPUT_GUARDRAILS
+├── diagrams/
+│   └── agent-architecture.drawio  # オーケストレーション等の draw.io 図（複数シート）
+├── instructions/               # システム指示セクション（結合は index.ts）
+├── loop.ts                     # executeLoop・ツールループ・参照ソース上限
+├── observability.ts            # createTracer（既定は no-op）・TraceEvent の re-export
+├── types.ts                    # AgentInput / AgentResult・buildModelInput・sanitizeHistory
+├── run-agent.ts                # runAgent ファサード
+├── index.ts                    # 公開: runAgent, AgentInput, AgentResult
+└── ARCHITECTURE.md             # 本ファイル
 ```
 
-### OpenAI フレームワークとの対応
+構造化トレースの **型** は `src/shared/types/trace.ts`（サーバ・クライアント両方から import 可能）。
 
-| OpenAI フレームワーク要素 | 対応ファイル |
-|--------------------------|-------------|
-| **Model** | `model/config.ts` |
-| **Tools** | `tools/schemas.ts`, `tools/vertex-search.ts`, `tools/mistore-events.ts`, `tools/fetch-page.ts`, `tools/registry.ts`, `tools/index.ts` |
-| **Instructions** | `instructions/index.ts`（各セクションは `instructions/*.ts`） |
-| **Guardrails** | `guardrails/types.ts`, `guardrails/output.ts` |
+### 3.2 コンポーネント責務
 
----
+| ファイル | 責務 | 主な依存 |
+|----------|------|----------|
+| `model/config.ts` | `OPENAI_*` / `CHAT_HISTORY_MAX_MESSAGES` の読取・`OpenAI` 生成 | `openai` |
+| `tools/schemas.ts` | 4 ツールの `FunctionTool` 定義 | なし |
+| `tools/vertex-search.ts` | Vertex 検索・ツール出力 `{ hits }`・参照用ヒットの一部のみマージ | `@/vertex-ai/search` |
+| `tools/mistore-events.ts` | `{ events, truncated? }`・参照欄にはマージしない | `@/features/mistore-events/server` |
+| `tools/fetch-page.ts` | 本文抽出・`{ url, title, content }` またはエラー・参照マージ | `cheerio` |
+| `tools/shinjuku-brand.ts` | `{ locations, truncated? }` または `brand_data_failed`・フロアガイド参照マージ | `@/features/shinjuku-brand/server` |
+| `tools/registry.ts` | `ToolContext.collectedSources`・未登録名は `unknown_tool` | `@/vertex-ai/types` |
+| `tools/index.ts` | `TOOL_SCHEMAS`・`filterToolSchemas`・`createDefaultRegistry` | 各ハンドラ |
+| `instructions/index.ts` | `buildSystemInstructions()`：**本日の日付**前置 + 9 セクションを `---` で連結 | `./role` ほか |
+| `guardrails/output.ts` | 許可ドメイン外 URL・内部情報リークの検出 | なし |
+| `loop.ts` | `streamResponseRound`・並列 `function_call` 処理・`MAX_REFERENCE_SOURCES` で cap | `openai` |
+| `observability.ts` | `createTracer(): () => void`（現状空実装） | `@/shared/types/trace` |
+| `types.ts` | 履歴サニタイズ・最新 user 発話の正規化・`enabledTools` 型はここではなく `AgentInput` に宣言 | `openai` |
+| `run-agent.ts` | 設定読込・`filterToolSchemas`・`executeLoop`・出力ガードレール | 上記全集約 |
 
-## 3. コンポーネント責務
+### 3.3 エージェントフロー（シーケンス）
 
-| ファイル | 責務 | 依存先 |
-|----------|------|--------|
-| `model/config.ts` | env パース集約・OpenAI client 生成 | `openai` |
-| `tools/schemas.ts` | `vertex_search` / `mistore_events` / `fetch_page` の FunctionTool 定義 | なし |
-| `tools/vertex-search.ts` | Vertex AI Search の呼び出しと結果正規化 | `src/vertex-ai/search.ts` |
-| `tools/mistore-events.ts` | 公式 `events.json` の取得・開催中フィルタ・正規化（参照欄 `collectedSources` にはマージしない） | なし（HTTP GET のみ） |
-| `tools/fetch-page.ts` | 指定 URL のページ本文取得・ドメイン検証（`collectedSources` に `NormalizedSearchHit` をマージ） | なし（HTTP fetch のみ） |
-| `tools/registry.ts` | ToolHandler 型・ToolRegistry・executeToolCall | なし |
-| `tools/index.ts` | `TOOL_SCHEMAS`・`createDefaultRegistry` の公開 | `schemas`, `registry`, 各ハンドラ |
-| `instructions/index.ts` | 9 セクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export | `instructions/*.ts` |
-| `guardrails/types.ts` | GuardrailResult・3 型のインターフェース定義 | なし |
-| `guardrails/output.ts` | URL ドメイン制限・内部情報リーク検知 | なし |
-| `loop.ts` | OpenAI ストリーム・ツールループ・assertResponseHealthy | `model/config.ts`, `tools/registry.ts`, `observability.ts` |
-| `observability.ts` | TraceEvent 型・createTracer | なし |
-| `types.ts` | AgentInput・AgentResult・buildModelInput・sanitizeHistory | `src/vertex-ai/types.ts` |
-| `run-agent.ts` | ファサード: 各コンポーネントを組み立てて executeLoop を呼ぶ | 全上記ファイル |
-| `index.ts` | 公開 API（`runAgent`, `AgentInput`, `AgentResult` のみ） | `run-agent.ts`, `types.ts` |
+**図**: [§2 図表（draw.io）](#図表drawio)のシート「**03 HTTP〜ツール実行（概略）**」。`route.ts` → `runAgent`（`filterToolSchemas`）→ `executeLoop` → `executeToolCall`（`vertex_search` / `mistore_events` / `fetch_page` / `shinjuku_brand`）→ `function_call_output` を `previous_response_id` 継続のストリームへ → `AgentResult` → SSE（`text-delta`・`source-url`・`data-trace`）。
 
----
+### 3.4 ツールループ（フローチャート）
 
-## 4. エージェントフロー
+**図**: [§2 図表（draw.io）](#図表drawio)のシート「**04 ツールループ要約**」（§2 の「01」との違いは、こちらが `buildModelInput` 起点の短い俯瞰）。
 
-```mermaid
-sequenceDiagram
-    participant Route as route.ts
-    participant Facade as runAgent (run-agent.ts)
-    participant Loop as executeLoop (loop.ts)
-    participant Registry as ToolRegistry
-    participant Search as Vertex AI Search
-    participant Mistore as mistore events.json
-    participant FetchPage as fetch_page (fetch)
-    participant Guardrails as runOutputGuardrails
+| 定数 / 設定 | 値 | 説明 |
+|-------------|-----|------|
+| `DEFAULT_LOOP_CONFIG.maxRounds` | 8 | ツール呼び出しラウンド上限 |
+| `DEFAULT_CHAT_HISTORY_MAX_MESSAGES`（`model/config.ts`） | 30 | `CHAT_HISTORY_MAX_MESSAGES` で上書き可 |
+| `DEFAULT_MAX_OUTPUT_TOKENS` | 1024 | `OPENAI_MAX_OUTPUT_TOKENS` で上書き可 |
+| `DEFAULT_TEMPERATURE` | 0.3 | 問い合わせ向けに低め固定 |
+| `MAX_REFERENCE_SOURCES`（`loop.ts`） | 5 | 返却 `sources` の上限 |
+| `MAX_REFERENCE_HITS_PER_VERTEX_CALL`（`vertex-search.ts`） | 3 | 1 回の `vertex_search` で参照欄に載せる件数上限 |
 
-    Route->>Facade: runAgent({ userMessage, history, signal, onTextDelta })
-    Facade->>Facade: loadModelConfig() / createClient()
-    Facade->>Facade: buildModelInput() — 履歴サニタイズ + 上限切り詰め
-    Facade->>Loop: executeLoop(...)
+### 3.5 ツール出力フォーマット（モデル向け JSON）
 
-    Loop->>Loop: onTrace(loop_start)
-    Loop->>Loop: streamResponseRound() — instructions + tools + input
-
-    alt テキストのみ（検索不要）
-        Loop-->>Route: onTextDelta → SSE
-        Loop-->>Facade: { text, sources }
-    else function_call: vertex_search
-        Loop->>Registry: executeToolCall(registry, call, context)
-        Registry->>Search: searchSupportDocs({ query })
-        Search-->>Registry: NormalizedSearchHit[]
-        Registry-->>Loop: function_call_output
-        Loop->>Loop: streamResponseRound() — previous_response_id で継続
-        Loop-->>Route: onTextDelta → SSE
-        Loop-->>Facade: { text, sources }
-    else function_call: mistore_events
-        Loop->>Registry: executeToolCall(registry, call, context)
-        Registry->>Mistore: fetch(events.json) → 正規化
-        Mistore-->>Registry: NormalizedMistoreEvent[]
-        Registry-->>Loop: function_call_output
-        Loop->>Loop: streamResponseRound() — previous_response_id で継続
-        Loop-->>Route: onTextDelta → SSE
-        Loop-->>Facade: { text, sources }
-    else function_call: fetch_page
-        Loop->>Registry: executeToolCall(registry, call, context)
-        Registry->>FetchPage: fetch(url) → 本文抽出
-        FetchPage-->>Registry: { url, title, content }
-        Registry-->>Loop: function_call_output
-        Loop->>Loop: streamResponseRound() — previous_response_id で継続
-        Loop-->>Route: onTextDelta → SSE
-        Loop-->>Facade: { text, sources }
-    end
-
-    Facade->>Guardrails: runOutputGuardrails(text, ...) — ログのみ
-    Facade-->>Route: AgentResult
-```
-
----
-
-## 5. ツールループ詳細
-
-```mermaid
-flowchart TD
-    Start[buildModelInput] --> Trace[onTrace: loop_start]
-    Trace --> First[streamResponseRound — round 0]
-    First --> HasCall{function_call あり?}
-    HasCall -->|No| Done[return text + sources]
-    HasCall -->|Yes| Exec[executeToolCall via ToolRegistry]
-    Exec --> Dispatch{registry.get 成功?}
-    Dispatch -->|Yes| Pick{which_tool}
-    Pick -->|vertex_search| Handler[vertexSearchHandler → searchSupportDocs]
-    Pick -->|mistore_events| MistoreH[mistoreEventsHandler → events.json]
-    Pick -->|fetch_page| FetchH[fetchPageHandler → URL 本文取得]
-    Dispatch -->|No| Unknown[error: unknown_tool]
-    Handler --> Output[function_call_output JSON]
-    MistoreH --> Output
-    FetchH --> Output
-    Unknown --> Output
-    Output --> Guard{rounds < maxRounds?}
-    Guard -->|Yes| Next[streamResponseRound — previous_response_id]
-    Next --> HasCall
-    Guard -->|No| Exceed[loopConfig.exceededMessage を返す]
-```
-
-### パラメータ
-
-| 定数 | 値 | 説明 |
-|------|----|------|
-| `DEFAULT_LOOP_CONFIG.maxRounds` | 8 | ツールループの最大ラウンド数 |
-| `DEFAULT_CHAT_HISTORY_MAX_MESSAGES` | 30 | 履歴の最大メッセージ数（env で上書き可） |
-| `DEFAULT_MAX_OUTPUT_TOKENS` | 1024 | LLM 出力の最大トークン数（env で上書き可） |
-| `DEFAULT_TEMPERATURE` | 0.3 | 問い合わせ対応のため低めに固定 |
-
-### ツール出力フォーマット
-
-モデルに返す `function_call_output` は以下のいずれか:
+`function_call_output` の `output` に文字列化して入れる JSON の例：
 
 ```jsonc
-// 正常: 検索結果あり
+// vertex_search — 正常
 { "hits": [{ "title": "...", "url": "...", "snippet": "...", "score": 0.85 }] }
-
-// 正常: 0 件
 { "hits": [] }
 
-// 異常: 検索基盤障害
+// vertex_search — 異常
 { "error": "search_failed", "message": "Search could not be completed." }
+{ "error": "invalid_arguments", "message": "..." }
 
-// 異常: 引数不正
-{ "error": "invalid_arguments", "message": "Missing or invalid query." }
-
-// 異常: 未登録ツール
-{ "error": "unknown_tool", "name": "...", "message": "This tool is not available." }
-
-// mistore_events — 正常: 開催中イベント（0 件も正常）
-{ "events": [{ "title": "...", "floor": "...", "startDate": "...", "endDate": "...", "url": "...", "description": "..." }] }
-
-// mistore_events — 異常: 取得失敗
+// mistore_events — 正常（0 件も正常）
+{ "events": [{ "title": "...", "floor": "...", "startDate": "...", "endDate": "...", "url": "...", "description": "..." }], "truncated": true }
 { "error": "fetch_failed" }
+{ "error": "invalid_arguments", "message": "..." }
 
-// fetch_page — 正常: ページ本文取得
+// fetch_page — 正常 / 異常
 { "url": "...", "title": "...", "content": "..." }
-
-// fetch_page — 異常: ドメイン不許可
 { "error": "domain_not_allowed", "message": "..." }
-
-// fetch_page — 異常: 取得失敗
 { "error": "fetch_failed", "message": "..." }
+
+// shinjuku_brand — 正常 / 異常（locations が 0 件も正常完了）
+{ "locations": [...], "truncated": true }
+{ "error": "brand_data_failed", "message": "..." }
+{ "error": "invalid_arguments", "message": "..." }
+
+// レジストリ未登録
+{ "error": "unknown_tool", "name": "...", "message": "..." }
 ```
 
----
+`loop.ts` の `tool_result` トレースにおける `hitCount` は、パース済み JSON の **`hits` 配列長**からのみ付与。`events` / `locations` / `fetch_page` 成功体では **`hitCount` は未定義になりうる**（`error` の有無で失敗判定可能）。
 
-## 6. Guardrails
+### 3.6 Guardrails
 
-OpenAI Agents SDK の 3 型ガードレールパターンに対応している。
+| 型 | 実装状況 |
+|----|----------|
+| Input | `guardrails/types.ts` に型のみ（未実装） |
+| Output | `url_domain_restriction`・`internal_leak_detection` |
+| Tool | 型のみ（未実装） |
 
-| 型 | ファイル | 現状 |
-|----|----------|------|
-| Input | `guardrails/types.ts`（定義のみ） | 未実装（将来拡張ポイント） |
-| Output | `guardrails/output.ts` | `urlDomainGuardrail`, `internalLeakGuardrail` 実装済み |
-| Tool | `guardrails/types.ts`（定義のみ） | 未実装（将来拡張ポイント） |
+許可 URL ホスト（`guardrails/output.ts` と `fetch-page.ts` の方針と同期）: `isetan.mistore.jp`, `www.isetan.mistore.jp`, `www.mistore.jp`, `mistore.jp`, `mi-journey.jp`。
 
-**現フェーズの方針**: 出力ガードレールは **ログ出力のみ**（ブロックしない）。
-`pass: false` 時に `console.warn` + `onTrace(guardrail_check)` を発火する。
+### 3.7 Observability
 
-### 出力ガードレール
+- **TraceEvent 型**: `src/shared/types/trace.ts`。
+- **`createTracer()`**: 現状 **no-op**。実際の送出は `runAgent` に渡した **`onTrace`** 次第。`src/app/api/chat/route.ts` は各イベントを SSE の `data-trace` としてクライアントへ書き込む。
+- **代表的なイベント**: `loop_start`, `model_call`, `tool_call`, `tool_result`, `loop_end`, `loop_error`, `guardrail_check`。
+- **`tool_result.rawOutput`**: 長い場合は **先頭 2000 文字**に切り詰め、`truncated` フラグが立つ（`loop.ts`）。
 
-| 名前 | ルール |
-|------|--------|
-| `url_domain_restriction` | `isetan.mistore.jp`, `www.isetan.mistore.jp`, `www.mistore.jp`, `mistore.jp`, `mi-journey.jp` 以外の URL を検出 |
-| `internal_leak_detection` | スタックトレース・エラーメッセージ・環境変数名のリーク検出 |
+### 3.8 システムプロンプト（Instructions）
 
----
+`buildSystemInstructions()` が先頭に **「本日の日付」**（`ja-JP` ロケール）を置き、その後に次の 9 セクションを `\n\n---\n\n` で連結する。
 
-## 7. Observability
+| セクション（ファイル） | 内容の要約 |
+|------------------------|------------|
+| `role.ts` | 人格・店舗 |
+| `response-policy.ts` | チャット完結・長さ・トーン |
+| `question-classification.ts` | 分類・聞き返し |
+| `search-guidelines.ts` | 4 ツールの使い分け・フォールバック |
+| `context-resolution.ts` | フォローアップの文脈 |
+| `answer-rules.ts` | 回答の組み立て |
+| `tool-output.ts` | ツール JSON の解釈・フォールバック |
+| `few-shot.ts` | 例 |
+| `prohibitions.ts` | 禁止・URL 方針 |
 
-`observability.ts` の `createTracer()` が返す関数を `executeLoop` の `onTrace` に渡す。
+### 3.9 履歴管理
 
-| TraceEvent | 発火タイミング |
-|------------|--------------|
-| `loop_start` | ループ開始時 |
-| `model_call` | OpenAI API 呼び出し直前（round 番号付き） |
-| `tool_call` | executeToolCall 呼び出し直前 |
-| `tool_result` | executeToolCall 完了後（durationMs 付き） |
-| `loop_end` | ループ正常終了時 |
-| `loop_error` | ループ内エラー時 |
-| `guardrail_check` | ガードレール検査後 |
+- クライアントの `UIMessage[]` は `api/chat/parse-ui-messages` の `uiMessagesToAgentInput` で **`userMessage` と `history` に分割**。
+- `buildModelInput` は `sanitizeHistory` で **user/assistant のみ**残し、**末尾 `maxHistoryMessages` 件**に切り詰める。
+- **最新のユーザー発話**は `userMessage` を正とし、履歴末尾が assistant でも **必ず 1 ターンの user として付与**する。
 
-- **開発環境**: `console.log("[trace]", JSON.stringify(event))` で出力
-- **本番環境**: ノーオペレーション（将来 OpenTelemetry 等に差し替え可能）
+### 3.10 エラーハンドリング（エージェント視点）
 
-`tool_result` の `hitCount` は `loop.ts` がツール出力 JSON の `hits` 配列長からのみ設定する。
-`mistore_events` は `events` を返すため、成功時でも `hitCount` は `undefined` になりうる（`error` の有無で失敗判定は可能）。
-`fetch_page` は成功時 `hits` ではなく `{ url, title, content }` を返すため、`hitCount` は付かない。
+| 事象 | 扱い |
+|------|------|
+| Vertex 失敗 | ツール出力 `search_failed` |
+| Vertex 0 件 | `{ "hits": [] }`（正常） |
+| mistore 取得失敗 | `fetch_failed` |
+| mistore 開催中 0 件 | `{ "events": [] }`（正常） |
+| `fetch_page` ドメイン不許可 / 取得失敗 | `domain_not_allowed` / `fetch_failed` |
+| `shinjuku_brand` データ障害 | `brand_data_failed` |
+| `shinjuku_brand` locations 0 件 | 正常（モデルが「案内データ上は該当なし」等） |
+| OpenAI `response.error` または status failed/cancelled | `assertResponseHealthy` で throw → route が汎用エラーを SSE |
+| ループ上限 | `output_text` があれば返す。なければ `exceededMessage` |
+| 未登録ツール | `unknown_tool` をツール結果として返す |
+| ガードレール違反 | `console.warn` + `guardrail_check`（ブロックしない） |
 
----
+### 3.11 環境変数（エージェント直接使用）
 
-## 8. システムプロンプト設計
+| 変数 | 説明 |
+|------|------|
+| `OPENAI_API_KEY` | 必須 |
+| `OPENAI_MODEL` | 必須 |
+| `OPENAI_MAX_OUTPUT_TOKENS` | 既定 1024 |
+| `CHAT_HISTORY_MAX_MESSAGES` | 既定 30 |
 
-`instructions/index.ts` が 9 つのセクションを `---` 区切りで結合し `SYSTEM_INSTRUCTIONS` を export する。
-各セクションは `instructions/*.ts` の独立した `const` で、変更差分を局所化する。
+Vertex 関連は `src/vertex-ai/`、`api/chat` のタイムアウトは `CHAT_CLIENT_TIMEOUT_MS` / `CHAT_SERVER_TIMEOUT_MS`（`route.ts`）を参照。
 
-| セクション | 内容 |
-|------------|------|
-| `ROLE` | 伊勢丹新宿店の案内スタッフとしての人格 |
-| `RESPONSE_POLICY` | チャット完結・3-5 文・敬語 |
-| `QUESTION_CLASSIFICATION` | 3 パターン分類 + 聞き返しルール |
-| `SEARCH_GUIDELINES` | `vertex_search` / `mistore_events` / `fetch_page` の使い分け・検索判断・クエリ組み立て・同義語 |
-| `CONTEXT_RESOLUTION` | フォローアップの文脈補完 |
-| `ANSWER_RULES` | 回答の組み立て 5 原則 |
-| `TOOL_OUTPUT` | ツール出力の解釈 + 3 段階フォールバック |
-| `FEW_SHOT` | 回答例 3 件 |
-| `PROHIBITIONS` | 禁止事項 + URL/電話番号ガードレール（Instructions 側） |
+### 3.12 拡張ポイント
 
----
-
-## 9. 履歴管理
-
-```mermaid
-flowchart LR
-    UIMessages["useChat の messages[]"] --> Parse["uiMessagesToAgentInput()<br/>最後の user を userMessage に分離"]
-    Parse --> Build["buildModelInput()"]
-    Build --> Sanitize["sanitizeHistory()<br/>user/assistant のみ残す"]
-    Sanitize --> Trim["末尾 N 件に切り詰め<br/>CHAT_HISTORY_MAX_MESSAGES"]
-    Trim --> Input["ResponseInput として OpenAI に送信"]
-```
-
-- `useChat` が送る `UIMessage[]` から最後の `user` メッセージを `userMessage` として分離
-- それより前の `user` / `assistant` メッセージを `history` として抽出
-- `buildModelInput()` で末尾 `CHAT_HISTORY_MAX_MESSAGES`（既定 30）件に切り詰め
-- `system` ロールのメッセージは除外（instructions は別途 `instructions` パラメータで渡す）
-
----
-
-## 10. エラーハンドリング
-
-| 事象 | エージェント側の処理 | ユーザーへの見え方 |
-|------|---------------------|-------------------|
-| Vertex 検索失敗 | `search_failed` をツール出力として返す | instructions に従い「検索ができない状態です」と案内 |
-| 検索 0 件 | `{ "hits": [] }` をツール出力として返す | 3 段階フォールバック（再検索 → 案内先マップ → 次のアクション） |
-| mistore 取得失敗 | `fetch_failed` をツール出力として返す | instructions に従い催物場インフォメーション等へ案内 |
-| mistore 開催中 0 件 | `{ "events": [] }` をツール出力として返す | 現在開催中の催事なしとして回答（正常系） |
-| `fetch_page` ドメイン不許可 | `domain_not_allowed` をツール出力として返す | 許可ドメイン外のため取得不可と案内 |
-| `fetch_page` 取得失敗 | `fetch_failed` をツール出力として返す | instructions / `TOOL_OUTPUT` に従い案内 |
-| OpenAI レスポンス失敗 | `assertResponseHealthy()` で throw | route.ts が SSE で汎用エラーメッセージを送出 |
-| ツールループ上限超過 | `output_text` があればそれを返す。なければ定型文 | 「処理が長くなりすぎたため…」 |
-| リクエストタイムアウト | AbortSignal による中断 | route.ts が SSE でタイムアウトメッセージを送出 |
-| 不明なツール呼び出し | `unknown_tool` エラーをツール出力として返す | モデルが別の手段で回答を試みる |
-| ガードレール違反 | `console.warn` + `onTrace(guardrail_check)` | ブロックしない（ログのみ） |
-
----
-
-## 11. 環境変数
-
-| 変数 | 既定値 | 説明 |
-|------|--------|------|
-| `OPENAI_API_KEY` | (必須) | OpenAI API キー |
-| `OPENAI_MODEL` | (必須) | 使用するモデル ID |
-| `OPENAI_MAX_OUTPUT_TOKENS` | `1024` | LLM 出力の最大トークン数 |
-| `CHAT_HISTORY_MAX_MESSAGES` | `30` | 履歴として渡すメッセージ数上限 |
-
-Vertex 関連の環境変数は [`src/vertex-ai/`](../vertex-ai/) を参照。`fetch_page` は外部 API キーを必要としない。
-
----
-
-## 12. 拡張ポイント
-
-| 拡張 | 変更箇所 | 備考 |
-|------|----------|------|
-| ツール追加 | `tools/schemas.ts` にスキーマ追加、`tools/` に新ハンドラ作成、`tools/index.ts` の `createDefaultRegistry` にエントリ追加 | `loop.ts` は変更不要 |
-| Guardrails 強化 | `guardrails/output.ts` にルール追加 / `guardrails/index.ts` の `DEFAULT_OUTPUT_GUARDRAILS` を更新 | LLM ベースへの切り替えも同一インターフェースで対応可 |
-| プロンプト調整 | `instructions/*.ts` の該当セクション | セクション単位で差分が閉じる設計 |
-| 履歴上限変更 | 環境変数 `CHAT_HISTORY_MAX_MESSAGES` | コード変更不要 |
-| 出力長変更 | 環境変数 `OPENAI_MAX_OUTPUT_TOKENS` | コード変更不要 |
-| Observability 強化 | `observability.ts` の `createTracer` を OTel Exporter 等に差し替え | TraceEvent 型は維持 |
+| 変更内容 | 主な編集箇所 |
+|----------|----------------|
+| 新規ツールの追加 | [`AGENTS.md`](../../AGENTS.md) の不変条件どおり **4 本固定**のため行わない。振る舞いの拡張は既存ハンドラ・スキーマ・Instructions の更新で対応する。 |
+| 既存ツールのスキーマ / ハンドラ変更 | `tools/schemas.ts`・該当 `tools/*.ts`・`instructions` の該当セクション（リネーム時は一括） |
+| プロンプト調整 | `instructions/*.ts` |
+| 参照欄の件数・Vertex 参照マージ上限 | `loop.ts`・`vertex-search.ts` |
+| UI でツールを切り替え | クライアントが `enabledTools` を POST→`filterToolSchemas` |
+| トレースの保存先 | `onTrace` の実装（例: route 以外でログ基盤へ） |
+| ガードレールでブロック | `runOutputGuardrails` で `pass: false` 時にテキスト差し替え等 |

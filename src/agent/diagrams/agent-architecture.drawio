@@ -1,0 +1,402 @@
+<mxfile host="app.diagrams.net" modified="2026-04-06T12:00:00.000Z" agent="chatmock-docs" version="24.7.0" type="device">
+  <diagram id="orch-detail" name="01 オーケストレーション詳細">
+    <mxGraphModel dx="1200" dy="800" grid="1" pageBackgroundColor="#f4f4f5" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t1n1" value="buildModelInput 済みの ResponseInput" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="40" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n2" value="onTrace: loop_start" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="110" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n3" value="streamResponseRound&#xa;instructions + tools + input" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="174" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n4" value="assertResponseHealthy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="244" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n5" value="function_call がある？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="430" y="308" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n6" value="output_text を採用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="80" y="318" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n7" value="capReferenceSources（最大5件）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="80" y="392" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n8" value="onTrace: loop_end" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="80" y="462" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n9" value="return AgentResult" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="80" y="526" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n10" value="並列 executeToolCall&#xa;collectedSources 更新" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="318" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n11" value="onTrace: tool_call / tool_result" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="394" width="260" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n12" value="rounds 増加後&#xa;maxRounds 未満？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="780" y="458" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n13" value="上限超過メッセージ等" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="588" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t1n14" value="streamResponse 継続&#xa;previous_response_id + tool出力" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="588" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n1" target="t1n2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n2" target="t1n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n3" target="t1n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n4" target="t1n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e5" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t1n5" target="t1n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n6" target="t1n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n7" target="t1n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n8" target="t1n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e9" value="はい" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t1n5" target="t1n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n10" target="t1n11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n11" target="t1n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e12" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t1n12" target="t1n13">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="680" y="620" />
+              <mxPoint x="540" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n13" target="t1n7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="540" y="680" />
+              <mxPoint x="180" y="680" />
+              <mxPoint x="180" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t1e14" value="はい" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t1n12" target="t1n14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t1e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1n14" target="t1n4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="890" y="220" />
+              <mxPoint x="540" y="220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="tool-routing" name="02 ツールの使い分け">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0" pageBackgroundColor="#f4f4f5">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t2n1" value="ファクトが要る質問" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="460" y="40" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n2" value="挨拶・雑談・定型で足りる？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="440" y="104" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n3" value="ツールなしで応答" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="80" y="120" width="180" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n4" value="開催中イベント・催事？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="440" y="224" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n5" value="mistore_events" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="234" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n6" value="特定ブランドの売場・電話？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="440" y="344" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n7" value="shinjuku_brand" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="354" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n8" value="許可URLの本文が要る？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="440" y="464" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n9" value="fetch_page" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="474" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n10" value="vertex_search（汎用検索）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="430" y="594" width="260" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n11" value="専用ツール結果で vertex 補足が要る？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="400" y="688" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n12" value="再試行：表記修正して mistore / brand / fetch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="40" y="800" width="320" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n13" value="回答生成へ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="760" y="710" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t2n14" value="終了" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="460" y="900" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n1" target="t2n2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e2" value="はい" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n2" target="t2n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e3" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n2" target="t2n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e4" value="該当" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n4" target="t2n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e5" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n4" target="t2n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e6" value="該当" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n6" target="t2n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e7" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n6" target="t2n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e8" value="はい" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n8" target="t2n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e9" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n8" target="t2n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e10" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.25;entryY=0;" edge="1" parent="1" source="t2n5" target="t2n11">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="660" />
+              <mxPoint x="480" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e11" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n7" target="t2n11">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="620" />
+              <mxPoint x="560" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e12" value="はい" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n11" target="t2n12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e13" value="いいえ" style="edgeStyle=orthogonalEdgeStyle;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t2n11" target="t2n13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2e14" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n3" target="t2n14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="170" y="920" />
+              <mxPoint x="560" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e15" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n10" target="t2n13">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="560" y="668" />
+              <mxPoint x="860" y="668" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e16" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n9" target="t2n13">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="600" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e17" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n12" target="t2n14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="200" y="960" />
+              <mxPoint x="560" y="960" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2e18" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t2n13" target="t2n14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="860" />
+              <mxPoint x="560" y="860" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t2note" value="正本: instructions/search-guidelines.ts・tools/schemas.ts&#xa;Mermaid 廃止版の視覚用レイアウト（必要に応じて draw.io 上で修正）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontStyle=2;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="380" height="50" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="http-seq" name="03 HTTP〜ツール実行（概略）">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0" pageBackgroundColor="#f4f4f5">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t3r" value="api/chat route" style="swimlane;fillColor=#dae8fc;strokeColor=#6c8ebf;startSize=24;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="1040" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n1" value="POST runAgent(params)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="40" y="60" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n2" value="runAgent&#xa;loadModelConfig・filterToolSchemas" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="240" y="60" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n3" value="executeLoop&#xa;streamResponseRound" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="500" y="60" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n4" value="ToolRegistry&#xa;executeToolCall" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="760" y="60" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n5" value="vertex_search → Vertex&#xa;mistore_events → features&#xa;fetch_page → HTTP&#xa;shinjuku_brand → CSV" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="700" y="160" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n6" value="function_call_output を Responses に返す&#xa;previous_response_id で継続ストリーム" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="460" y="300" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n7" value="AgentResult&#xa;text + sources（cap 5）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="240" y="400" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t3n8" value="SSE: text-delta・source-url・data-trace" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="t3r">
+          <mxGeometry x="40" y="400" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e1" style="endArrow=block;html=1;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="t3r" source="t3n1" target="t3n2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e2" style="endArrow=block;html=1;rounded=0;" edge="1" parent="t3r" source="t3n2" target="t3n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e3" value="tool あり" style="endArrow=block;html=1;rounded=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="t3r" source="t3n3" target="t3n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e4" style="endArrow=block;html=1;rounded=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="t3r" source="t3n4" target="t3n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e5" style="endArrow=block;html=1;rounded=0;dashed=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="t3r" source="t3n6" target="t3n3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="328" />
+              <mxPoint x="900" y="140" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3e6" value="ループ終了" style="endArrow=block;html=1;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="t3r" source="t3n3" target="t3n7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="360" />
+              <mxPoint x="350" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="t3e7" style="endArrow=block;html=1;" edge="1" parent="t3r" source="t3n7" target="t3n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t3e8" style="endArrow=block;html=1;exitX=0.5;exitY=1;entryX=0.7;entryY=0;" edge="1" parent="t3r" source="t3n5" target="t3n6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="280" />
+              <mxPoint x="670" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="loop-simple" name="04 ツールループ要約">
+    <mxGraphModel dx="900" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0" pageBackgroundColor="#f4f4f5">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t4n1" value="buildModelInput" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="300" y="60" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n2" value="onTrace loop_start" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="300" y="130" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n3" value="streamResponseRound（round 0）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="260" y="200" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n4" value="function_call あり？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="290" y="280" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n5" value="return text + capReferenceSources" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="220" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n6" value="並列 executeToolCall" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="600" y="300" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n7" value="function_call_output → 次入力" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="560" y="390" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n8" value="rounds &lt; maxRounds？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="590" y="470" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n9" value="streamResponse + previous_response_id" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="560" y="600" width="280" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4n10" value="exceededMessage 等" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#1a1a1a;fontSize=13" vertex="1" parent="1">
+          <mxGeometry x="40" y="490" width="200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t4n1" target="t4n2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t4n2" target="t4n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t4n3" target="t4n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e4" value="No" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t4n4" target="t4n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e5" value="Yes" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t4n4" target="t4n6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t4n6" target="t4n7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="t4n7" target="t4n8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e8" value="Yes" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t4n8" target="t4n9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e9" value="No" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;fontColor=#0d0d0d;fontSize=12;labelBackgroundColor=#f8f8f8;labelBorderColor=#cccccc" edge="1" parent="1" source="t4n8" target="t4n10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t4e10" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t4n9" target="t4n4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="740" />
+              <mxPoint x="400" y="740" />
+              <mxPoint x="400" y="330" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

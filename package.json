@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "diagrams:export": "bash scripts/export-agent-diagrams.sh"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.50",

@@ -3,6 +3,7 @@ export const SEARCH_GUIDELINES = `
 
 ### mistore_events の使い方
 - **現在開催中のイベント・催事を問われたら必ず呼ぶ**（日程・フロア・タイトル確認）
+- **\`query\` は常に渡す（空文字列 \`""\` = 開催中の全件、キーワードあり = その部分一致で絞り込み）**。0 件なら言い換えて **再呼び出し**してよい。\`shinjuku_brand\` と同様、表記揺れはサーバ側で緩く吸収される
 - vertex_search との使い分け:
   - 「今どんなイベントがある？」「何階でやってる？」「催事は？」→ mistore_events
   - 「レストランの営業時間は？」「化粧品フロアは？」→ vertex_search
@@ -20,6 +21,11 @@ export const SEARCH_GUIDELINES = `
 - サービス（駐車場、免税、配送、ギフト包装、授乳室、ロッカー等）の詳細
 - ドキュメント上の催事・イベントの補足説明（ mistore_events の結果とあわせて参照してもよい）
 - 事実確認が必要なあらゆる質問
+
+### 専用ツールが空振り・使えないとき（vertex_search → 再試行）
+- **shinjuku_brand**・**mistore_events**・**fetch_page** のいずれかを **まだ使えない／該当 0 件／十分な手掛かりがない** ときは、先に **vertex_search** で社内ドキュメントから正表記・催事名・許可ドメイン内 URL・フロア表記などの手がかりを取る。
+- vertex の結果を踏まえて **改めて適切なツール**を使う（表記・キーワードを直して shinjuku_brand / mistore_events を再呼び出し、vertex ヒットの公式 URL に **fetch_page** など）。
+- 直前の「検索すべき場合（vertex_search）」の箇条書きは **そのまま**、ブランド・イベント・詳細確認についても **Vertex に寄せるフォールバック**として併用してよい（ mistore_events 結果の補足、fetch_page 前の根拠づくり、事実確認など）。
 
 ### fetch_page の使い方
 - vertex_search の検索結果に含まれる URL の詳細を確認したい場合や、ユーザーが「詳しく」と言った場合に使用する。

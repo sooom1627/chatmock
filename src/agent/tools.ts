@@ -11,12 +11,16 @@ export const TOOLS: FunctionTool[] = [
     name: VERTEX_SEARCH_TOOL_NAME,
     strict: true,
     description:
-      "Search support documentation and approved websites using Vertex AI Search.",
+      "伊勢丹新宿店の公式ドキュメント（営業時間、フロアガイド、ショップ・ブランド情報、サービス案内、催事情報など）を検索する。事実確認が必要な質問で使用する。",
     parameters: {
       type: "object",
       additionalProperties: false,
       properties: {
-        query: { type: "string", description: "Search query" },
+        query: {
+          type: "string",
+          description:
+            "ユーザーの質問から検索に適したキーワード・短文に再構成した検索クエリ（日本語）",
+        },
       },
       required: ["query"],
     },

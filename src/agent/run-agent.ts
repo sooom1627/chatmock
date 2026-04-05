@@ -199,6 +199,7 @@ async function streamResponseRound(
       instructions: params.instructions,
       tools: params.tools,
       input: params.input,
+      temperature: 0.3,
       ...(params.previous_response_id != null
         ? { previous_response_id: params.previous_response_id }
         : {}),

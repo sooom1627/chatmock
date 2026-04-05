@@ -2,6 +2,8 @@
 
 import type { UIMessage } from "ai";
 
+import { MessageMarkdown } from "./MessageMarkdown";
+
 type Props = {
   messages: UIMessage[];
   /** 送信直後〜最初のトークンまでの待機行 */
@@ -33,7 +35,11 @@ export function MessageList({ messages, showTyping }: Props) {
           <span className="text-xs font-medium uppercase text-zinc-500">
             {m.role}
           </span>
-          <p className="mt-1 whitespace-pre-wrap">{textFromMessage(m)}</p>
+          {m.role === "assistant" ? (
+            <MessageMarkdown text={textFromMessage(m)} />
+          ) : (
+            <p className="mt-1 whitespace-pre-wrap">{textFromMessage(m)}</p>
+          )}
         </li>
       ))}
       {showTyping ? (

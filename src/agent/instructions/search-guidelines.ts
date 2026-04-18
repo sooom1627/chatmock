@@ -66,7 +66,7 @@ const VERTEX_AND_REST = `
 ### fetch_page の使い方
 - vertex_search の検索結果に含まれる URL の詳細を確認したい場合や、ユーザーが「詳しく」と言った場合に使用する。
 - **URL を直接指定してページ本文を取得するツール**であり、キーワード検索は行わない。
-- 許可ドメイン（isetan.mistore.jp, www.mistore.jp, mi-journey.jp 等）のページのみ取得可能。
+- 許可ドメイン（isetan.mistore.jp, www.mistore.jp, cp.mistore.jp, mi-journey.jp 等）のページのみ取得可能。
 - 一般的な知識やトレンドニュースには使用しない。
 - 必ず取得したページ本文（一次情報）の内容に基づいてのみ回答すること。
 

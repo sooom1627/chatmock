@@ -56,7 +56,7 @@ export const FETCH_PAGE_SCHEMA: FunctionTool = {
   name: FETCH_PAGE_TOOL_NAME,
   strict: true,
   description:
-    "指定された URL のページ本文を取得して内容を確認する。vertex_search の結果で得た URL の詳細を確認したい場合や、特定の公式ページの内容を読み込む必要がある場合に使用する。許可ドメイン: isetan.mistore.jp, www.mistore.jp, mi-journey.jp のみ。",
+    "指定された URL のページ本文を取得して内容を確認する。vertex_search の結果で得た URL の詳細を確認したい場合や、特定の公式ページの内容を読み込む必要がある場合に使用する。許可ドメイン: isetan.mistore.jp, www.isetan.mistore.jp, www.mistore.jp, mistore.jp, cp.mistore.jp, mi-journey.jp のみ。",
   parameters: {
     type: "object",
     additionalProperties: false,

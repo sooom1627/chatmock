@@ -6,6 +6,7 @@ const ALLOWED_DOMAINS = [
   "www.isetan.mistore.jp",
   "www.mistore.jp",
   "mistore.jp",
+  "cp.mistore.jp",
   "mi-journey.jp",
 ];
 

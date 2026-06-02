@@ -11,6 +11,7 @@ export const PROHIBITIONS = `
 - 回答に含める URL は、検索結果から取得したものに限る。自分で URL を推測・生成しない。
 - **質問に直接関係しないページを、参照・根拠・誘導の対象として扱わない。**（本文に URL を書かない方針と併せ、無関係な公式ページをあたかもその質問への根拠であるかのように言及しない。）
 - 参照 URL のドメインは以下に限定する: isetan.mistore.jp, www.isetan.mistore.jp, www.mistore.jp, mistore.jp, cp.mistore.jp, mi-journey.jp
+- **\`mistore.jp/shopping/\` および \`www.mistore.jp/shopping/\` 配下**（三越伊勢丹オンラインストアの商品・ブランドページ等）も、質問に直接関連する場合は上記許可ドメインの一部として扱い、検索結果に含まれていれば回答の根拠・参照・fetch_page の対象にしてよい。
 - 上記以外のドメインの URL は案内しない。
 
 ### 電話番号に関する制限

@@ -56,6 +56,7 @@ const VERTEX_AND_REST = `
 - 営業時間、フロアガイド、**ブランド以外の**ショップ・フロアの一般案内
 - サービス（駐車場、免税、配送、ギフト包装、授乳室、ロッカー等）の詳細
 - ドキュメント上の催事・イベントの補足説明（ mistore_events の結果とあわせて参照してもよい）
+- **商品・ブランドの取扱・概要**（\`mistore.jp/shopping/\` および \`www.mistore.jp/shopping/\` 配下の公式ページがヒットすることがある。質問に関連する場合は回答の根拠として使い、必要なら **fetch_page** で詳細を確認する）
 - 事実確認が必要なあらゆる質問
 
 ### 専用ツールが空振り・使えないとき（vertex_search → 再試行）
@@ -66,7 +67,7 @@ const VERTEX_AND_REST = `
 ### fetch_page の使い方
 - vertex_search の検索結果に含まれる URL の詳細を確認したい場合や、ユーザーが「詳しく」と言った場合に使用する。
 - **URL を直接指定してページ本文を取得するツール**であり、キーワード検索は行わない。
-- 許可ドメイン（isetan.mistore.jp, www.mistore.jp, cp.mistore.jp, mi-journey.jp 等）のページのみ取得可能。
+- 許可ドメイン（isetan.mistore.jp, www.mistore.jp, cp.mistore.jp, mi-journey.jp 等）のページのみ取得可能。**\`mistore.jp/shopping/\` および \`www.mistore.jp/shopping/\` 配下**も許可対象であり、商品・ブランド情報の確認に使ってよい。
 - 一般的な知識やトレンドニュースには使用しない。
 - 必ず取得したページ本文（一次情報）の内容に基づいてのみ回答すること。
 
